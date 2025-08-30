@@ -1,0 +1,3846 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>ViralloAI</title>
+	
+	<!-- PWA Manifest -->
+	<link rel="manifest" href="viralloai_manifest.json">
+	<meta name="theme-color" content="#93C5FD">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<meta name="apple-mobile-web-app-title" content="ViralloAI">
+	
+	<!-- SEO & Social -->
+	<meta name="description" content="Intelligence Platform per analisi prodotti e trend prediction con sicurezza enterprise">
+	<meta name="keywords" content="e-commerce, trend analysis, product research, AI, prediction">
+	<meta property="og:title" content="ViralloAI Enterprise">
+	<meta property="og:description" content="Intelligence Platform per analisi prodotti e trend prediction">
+	<meta property="og:type" content="website">
+	<meta property="og:url" content="https://viralloai.com">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="ViralloAI Enterprise">
+	<meta name="twitter:description" content="Intelligence Platform per analisi prodotti">
+	
+	<!-- Schema.org -->
+	<script type="application/ld+json">
+	{
+		"@context": "https://schema.org",
+		"@type": "WebApplication",
+		"name": "ViralloAI Enterprise",
+		"description": "Intelligence Platform per analisi prodotti e trend prediction",
+		"url": "https://viralloai.com",
+		"applicationCategory": "BusinessApplication",
+		"operatingSystem": "Web Browser",
+		"offers": {
+			"@type": "Offer",
+			"price": "0",
+			"priceCurrency": "EUR"
+		}
+	}
+	</script>
+
+	<!-- GUIDE -->
+	<!--
+	ViralloAI Enterprise Redesign - Intelligence Platform
+	- File unico HTML, offline-first. Live Data opzionale da Impostazioni.
+	- Full-Viewport Fix: usa 100dvh, sticky positioning, safe-area per mobile/iOS.
+	- API Keys: Google Trends, Amazon, AliExpress, eBay in Impostazioni per Live Data.
+	- Decision Engine: soglie configurabili (scoreMin:75, momentumMinPct:12, targetROAS:1.6, minMargin:8).
+	- OpportunityScore pesi: rating 35%, reviews 25%, momentum 30%, price sweet-spot 10%.
+	- Piani: Free (€0), Pro (€9), Aziendale (€29 max) - gating funzionalità in base al piano.
+	- Deploy: apri in browser o carica su GitHub Pages/Netlify (drag-and-drop del file).
+	
+	NUOVE FUNZIONALITÀ AGGIUNTE:
+	[i18n] Supporto multilingua (🇮🇹/🇬🇧/🇪🇸) con switcher persistente
+	[predictor] Trend Predictor con % probabilità, proiezione grafica, badge consiglio
+	[export] CSV/JSON ora includono campi predictor
+	[settings] Aggiunta soglia notifica per predictor
+	
+	COME AGGIUNGERE UNA NUOVA LINGUA:
+	1. Copiare I18N.it in I18N.nuova_lingua
+	2. Tradurre tutti i valori
+	3. Aggiungere bandiera nel language switcher
+	4. Aggiungere case nel loader
+	
+	COME MODIFICARE SOGLIE PREDICTOR:
+	- Modificare computePredictor() per cambiare algoritmo
+	- Aggiornare soglie (67% BUY, 33% AVOID)
+	- Personalizzare pesi dei fattori
+	
+	COME ESTENDERE EXPORT:
+	- Aggiungere campi in exportData() per CSV
+	- Includere dati predictor in JSON
+	- Usare t() per traduzioni nei campi export
+	-->
+
+	<style>
+		:root[data-theme="light"]{
+			--bg:#F6F8FB; --surface:#FFFFFF; --panel:#F9FBFF;
+			--text:#0B1220; --muted:#4B5565; --border:#E6EAF1;
+			--primary:#0F62FE; --accent:#06B6D4; --good:#16A34A; --warn:#F59E0B; --bad:#DC2626;
+			--radius:14px; --shadow:0 10px 24px rgba(2,6,23,.06);
+			--font: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+		}
+		:root[data-theme="dark"]{
+			--bg:#0B0F14; --surface:#0F141B; --panel:#121826;
+			--text:#E6EDF3; --muted:#9FB0C3; --border:#1F2A3A;
+			--primary:#93C5FD; --accent:#22D3EE; --good:#34D399; --warn:#FBBF24; --bad:#F87171;
+			--radius:14px; --shadow:0 12px 28px rgba(0,0,0,.25);
+		}
+		
+		/* Safe area support for mobile */
+		:root {
+			--safe-top: env(safe-area-inset-top, 0px);
+			--safe-bottom: env(safe-area-inset-bottom, 0px);
+			--safe-left: env(safe-area-inset-left, 0px);
+			--safe-right: env(safe-area-inset-right, 0px);
+		}
+
+		/* Full-Viewport Fix - No contenuti nascosti */
+		html { box-sizing: border-box; height: 100%; }
+		*, *::before, *::after { box-sizing: inherit; }
+		body { 
+			font-family: var(--font);
+			background: var(--bg);
+			color: var(--text);
+			line-height: 1.6;
+			font-size: 15px;
+			min-height: 100%; margin: 0; 
+		}
+
+		/* Layout 3-layer con viewport dinamico */
+		.app-container { 
+			display: flex; flex-direction: column; 
+			min-height: 100dvh; /* viewport dinamico per mobile/iOS */
+		}
+		.header { 
+			position: sticky; top: 0; z-index: 1000; 
+			background: var(--surface); border-bottom: 1px solid var(--border); 
+			backdrop-filter: blur(8px); 
+			padding-top: max(12px, var(--safe-top)); /* Safe area support */
+		}
+		.header-inner { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; max-width: 1400px; margin: 0 auto; }
+	.brand { font-weight: 800; letter-spacing: -0.02em; color: var(--primary); font-size: 18px; }
+		.breadcrumb { color: var(--muted); font-size: 14px; }
+		.header-actions { display: flex; gap: 8px; align-items: center; }
+		
+		/* Language Switcher */
+		.lang-switch { display: flex; gap: 4px; align-items: center; }
+		.lang-btn { 
+			background: var(--surface); border: 1px solid var(--border); 
+			border-radius: 6px; padding: 6px 8px; cursor: pointer; 
+			transition: all 0.14s; font-size: 14px; 
+		}
+		.lang-btn:hover { border-color: var(--primary); transform: translateY(-1px); }
+		.lang-btn.active { 
+			background: var(--primary); color: #0B1220; border-color: var(--primary); 
+			box-shadow: 0 2px 8px rgba(15, 98, 254, 0.3); 
+		}
+		.lang-btn:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
+		
+		.main-layout { 
+			display: flex; flex: 1; 
+			min-height: calc(100dvh - var(--topbar-h, 60px)); /* Calcolo dinamico altezza */
+		}
+		.sidebar { 
+			width: 280px; background: var(--panel); border-right: 1px solid var(--border); 
+			position: sticky; top: var(--topbar-h, 60px); 
+			height: calc(100dvh - var(--topbar-h, 60px)); 
+			overflow-y: auto; 
+		}
+		.sidebar-nav { padding: 16px; }
+		.nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; color: var(--muted); text-decoration: none; margin-bottom: 4px; transition: all 0.14s; }
+		.nav-item:hover, .nav-item.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+		.nav-item.active { border-left: 3px solid var(--primary); }
+		.nav-icon { font-size: 18px; width: 20px; text-align: center; }
+		
+		.content-area { 
+			flex: 1; display: flex; flex-direction: column; 
+			min-height: calc(100dvh - var(--topbar-h, 60px)); 
+		}
+		.content-header { 
+			padding: 20px 24px 16px; border-bottom: 1px solid var(--border); background: var(--surface); 
+		}
+		.content-title { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+		.content-subtitle { color: var(--muted); font-size: 14px; }
+		
+		.content-body { 
+			flex: 1; display: flex; 
+			min-height: calc(100dvh - var(--topbar-h, 60px) - var(--header-h, 80px)); 
+		}
+		.main-content { 
+			flex: 1; padding: 24px; 
+			overflow-y: auto; /* Scroll naturale nella main */
+		}
+		.action-drawer { width: 320px; background: var(--panel); border-left: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+		.drawer-toggle { position: absolute; right: 20px; top: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px; cursor: pointer; }
+
+		/* KPI Bar */
+		.kpi-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+		.kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+		.kpi-value { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--primary); margin-bottom: 4px; }
+		.kpi-label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; }
+		.kpi-trend { font-size: 12px; margin-top: 8px; }
+		.kpi-trend.up { color: var(--good); }
+		.kpi-trend.down { color: var(--bad); }
+
+		/* Analytics Canvas */
+		.analytics-canvas { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); margin-bottom: 24px; }
+		.canvas-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+		.canvas-title { font-size: 18px; font-weight: 600; }
+	.chart-container { position: relative; height: 300px; }
+	.chart { width: 100%; height: 100%; }
+
+	/* Analytics: make left main chart much smaller visually when asked */
+	.analytics-grid.small-left { grid-template-columns: 1fr 2fr !important; }
+	.analytics-grid .card:first-child .chart-container { height: 180px !important; }
+
+		/* Decision Center */
+	.decision-center { background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent); border: 1px solid rgba(255,255,255,0.03); border-radius: 12px; padding: 18px; box-shadow: 0 6px 18px rgba(2,6,23,0.4); }
+	.decision-header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+	.decision-verdict { padding: 10px 18px; border-radius: 14px; font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; display: inline-flex; align-items:center; gap:8px; }
+	.verdict-conviene { background: rgba(52,211,153,0.12); color: var(--good); border: 1px solid rgba(52,211,153,0.28); }
+	.verdict-testare { background: rgba(251,191,36,0.08); color: var(--warn); border: 1px solid rgba(251,191,36,0.18); }
+	.decision-confidence { color: var(--muted); font-size: 13px; }
+	.decision-factors { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+	.factor-pill { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.03); padding:6px 10px; border-radius:10px; font-size:13px; color:var(--muted); }
+	.reasons-box { background: rgba(255,255,255,0.01); border-radius:10px; padding:12px; border:1px dashed rgba(255,255,255,0.02); flex:1; }
+	.reasons-title { font-weight:700; margin-bottom:8px; }
+	.decision-actions { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+		.verdict-non-conviene { background: color-mix(in oklab, var(--bad) 20%, transparent); color: var(--bad); border: 2px solid var(--bad); }
+		.decision-confidence { color: var(--muted); font-size: 14px; }
+		
+		.decision-factors { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+		.factor-bar { background: var(--panel); border-radius: 8px; padding: 12px; }
+		.factor-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+		.factor-progress { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+		.factor-fill { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+		.factor-value { font-size: 14px; font-weight: 600; margin-top: 4px; }
+		
+		.decision-reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+		.reasons-box { background: var(--panel); border-radius: 8px; padding: 16px; }
+		.reasons-title { font-weight: 600; margin-bottom: 12px; }
+		.reasons-list { list-style: none; }
+		.reasons-list li { padding: 4px 0; font-size: 14px; }
+		.reasons-list li:before { content: "•"; color: var(--primary); font-weight: bold; margin-right: 8px; }
+		
+		.decision-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+		/* Trend Radar styling */
+		.trend-leading { font-size: 14px; color: var(--primary); display:flex; align-items:center; gap:8px; }
+		.trend-top-item { padding:10px; border-radius:10px; transition: all 0.12s; cursor:pointer; }
+		.trend-top-item:hover { transform: translateY(-4px); box-shadow: 0 8px 20px rgba(2,6,23,0.5); }
+		.trend-top-item .price { color: var(--muted); font-size:12px; }
+		.trend-top-item .metrics { text-align:right; font-weight:700; }
+		.btn { padding: 10px 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; cursor: pointer; transition: all 0.14s; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+		.btn:hover { border-color: var(--primary); box-shadow: var(--shadow); transform: translateY(-1px); }
+		.btn-primary { background: var(--primary); color: #0B1220; border-color: transparent; }
+		.btn-success { background: var(--good); color: #0B1220; border-color: transparent; }
+		.btn-warning { background: var(--warn); color: #0B1220; border-color: transparent; }
+
+		/* Portfolio Table */
+		.portfolio-table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+		.table-header { background: var(--panel); padding: 16px 20px; border-bottom: 1px solid var(--border); }
+		.table-title { font-size: 18px; font-weight: 600; }
+		.table { width: 100%; border-collapse: collapse; }
+		.table th { background: var(--panel); padding: 12px 16px; text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); }
+		.table td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+		.table tr:hover { background: var(--panel); }
+		.table tr { cursor: pointer; }
+		
+		.product-name { font-weight: 600; }
+		.product-price { color: var(--good); font-weight: 600; }
+		.product-rating { display: flex; align-items: center; gap: 4px; }
+		.product-momentum { font-weight: 600; }
+		.product-momentum.positive { color: var(--good); }
+		.product-momentum.negative { color: var(--bad); }
+		.product-verdict { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+		.verdict-good { background: color-mix(in oklab, var(--good) 20%, transparent); color: var(--good); }
+		.verdict-warn { background: color-mix(in oklab, var(--warn) 20%, transparent); color: var(--warn); }
+		.verdict-bad { background: color-mix(in oklab, var(--bad) 20%, transparent); color: var(--bad); }
+
+		/* Trend Predictor */
+		.predictor-panel { 
+			background: var(--panel); border: 1px solid var(--border); 
+			border-radius: 8px; padding: 16px; margin-top: 12px; 
+		}
+		.predictor-header { 
+			display: flex; align-items: center; gap: 8px; margin-bottom: 12px; 
+			font-weight: 600; font-size: 14px; 
+		}
+		.predictor-prob { 
+			font-size: 18px; font-weight: 700; color: var(--primary); 
+		}
+		.predictor-badge { 
+			padding: 4px 8px; border-radius: 12px; font-size: 11px; 
+			font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; 
+		}
+		.predictor-badge.buy { 
+			background: color-mix(in oklab, var(--good) 20%, transparent); 
+			color: var(--good); border: 1px solid var(--good); 
+		}
+		.predictor-badge.hold { 
+			background: color-mix(in oklab, var(--warn) 20%, transparent); 
+			color: var(--warn); border: 1px solid var(--warn); 
+		}
+		.predictor-badge.avoid { 
+			background: color-mix(in oklab, var(--bad) 20%, transparent); 
+			color: var(--bad); border: 1px solid var(--bad); 
+		}
+		.predictor-chart { 
+			height: 40px; margin: 8px 0; position: relative; 
+		}
+		.predictor-trend-link { 
+			font-size: 12px; color: var(--muted); text-decoration: none; 
+			margin-top: 8px; display: inline-block; 
+		}
+		.predictor-trend-link:hover { color: var(--primary); }
+
+		/* Action Drawer */
+		.drawer-section { margin-bottom: 24px; }
+		.drawer-title { font-weight: 600; margin-bottom: 12px; color: var(--text); }
+		.drawer-content { color: var(--muted); font-size: 14px; line-height: 1.5; }
+		.drawer-actions { display: flex; flex-direction: column; gap: 8px; }
+
+		/* Modals */
+		.modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: color-mix(in oklab, #000 45%, transparent); z-index: 2000; backdrop-filter: blur(4px); }
+		.modal.show { display: flex; }
+		.modal-content { width: min(900px, 90vw); max-height: 90vh; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
+		.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--border); }
+		.modal-title { font-size: 20px; font-weight: 600; }
+		.modal-close { background: none; border: none; color: var(--muted); font-size: 24px; cursor: pointer; padding: 4px; border-radius: 4px; }
+		.modal-close:hover { background: var(--panel); color: var(--text); }
+		.modal-body { padding: 24px; }
+
+		/* Toast */
+		.toast { position: fixed; top: 20px; right: 20px; background: var(--surface); border: 1px solid var(--border); padding: 16px 20px; border-radius: 12px; box-shadow: var(--shadow); transform: translateX(140%); transition: transform 0.25s ease; z-index: 3000; max-width: 300px; }
+		.toast.show { transform: translateX(0); }
+
+		/* Pricing Cards */
+		.pricing-grid { 
+			display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); 
+			gap: 24px; margin-bottom: 32px; 
+		}
+		.pricing-card { 
+			background: var(--surface); border: 1px solid var(--border); 
+			border-radius: var(--radius); padding: 32px; box-shadow: var(--shadow); 
+			position: relative; transition: all 0.14s; 
+		}
+		.pricing-card:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+		.pricing-card.recommended { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent); }
+		.pricing-card.current { border-color: var(--good); box-shadow: 0 0 0 2px color-mix(in oklab, var(--good) 20%, transparent); }
+		.pricing-badge { 
+			position: absolute; top: -12px; left: 50%; transform: translateX(-50%); 
+			background: var(--primary); color: #0B1220; padding: 6px 16px; 
+			border-radius: 20px; font-size: 12px; font-weight: 700; 
+		}
+		.pricing-title { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+		.pricing-price { font-size: 36px; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
+		.pricing-subtitle { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+		.pricing-features { list-style: none; margin-bottom: 32px; }
+		.pricing-features li { 
+			padding: 8px 0; display: flex; align-items: center; gap: 12px; 
+			font-size: 15px; 
+		}
+		.pricing-features li:before { 
+			content: "✓"; color: var(--good); font-weight: bold; 
+		}
+		.pricing-features li.locked:before { 
+			content: "🔒"; color: var(--muted); 
+		}
+		.pricing-features li.locked { color: var(--muted); }
+		.pricing-cta { 
+			width: 100%; padding: 16px; border: none; border-radius: 12px; 
+			font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.14s; 
+		}
+		.pricing-cta.primary { 
+			background: var(--primary); color: #0B1220; 
+		}
+		.pricing-cta.secondary { 
+			background: var(--surface); color: var(--text); border: 2px solid var(--border); 
+		}
+		.pricing-cta:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+
+		/* Responsive */
+		@media (max-width: 1024px) {
+			.sidebar { width: 240px; }
+			.action-drawer { width: 280px; }
+		}
+		/* Advanced Analytics Styles */
+		.analytics-filters {
+			display: flex;
+			gap: 12px;
+			align-items: center;
+			flex-wrap: wrap;
+			margin-bottom: 16px;
+		}
+		
+		.filter-select {
+			padding: 8px 12px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--surface);
+			color: var(--text);
+			font-size: 14px;
+			min-width: 120px;
+		}
+		
+		.analytics-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+			gap: 20px;
+			margin-top: 20px;
+		}
+		
+		.chart-card {
+			background: var(--panel);
+			border-radius: 12px;
+			padding: 16px;
+			border: 1px solid var(--border);
+		}
+		
+		.chart-card h3 {
+			margin: 0 0 16px 0;
+			color: var(--primary);
+			font-size: 16px;
+			font-weight: 600;
+		}
+		
+		.insights-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 20px;
+			margin-top: 20px;
+		}
+		
+		.insights-card, .predictions-card {
+			background: var(--panel);
+			border-radius: 12px;
+			padding: 16px;
+			border: 1px solid var(--border);
+		}
+		
+		.insights-card h3, .predictions-card h3 {
+			margin: 0 0 16px 0;
+			color: var(--primary);
+			font-size: 16px;
+			font-weight: 600;
+		}
+		
+		.insights-list, .predictions-list {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+		}
+		
+		.insight-item, .prediction-item {
+			padding: 12px;
+			border-radius: 8px;
+			border-left: 4px solid var(--primary);
+			background: var(--surface);
+		}
+		
+		.insight-item.positive {
+			border-left-color: var(--good);
+		}
+		
+		.insight-item.info {
+			border-left-color: var(--accent);
+		}
+		
+		.prediction-item.bullish {
+			border-left-color: var(--good);
+		}
+		
+		.prediction-item.product {
+			border-left-color: var(--primary);
+		}
+		
+		.insight-title, .prediction-title {
+			font-weight: 600;
+			margin-bottom: 4px;
+			color: var(--text);
+		}
+		
+		.insight-description, .prediction-description {
+			font-size: 14px;
+			color: var(--muted);
+			line-height: 1.4;
+		}
+		
+		.prediction-confidence {
+			font-size: 12px;
+			color: var(--accent);
+			margin-top: 4px;
+		}
+		
+		/* Performance Optimization Styles */
+		.virtual-item {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			padding: 12px;
+			border-bottom: 1px solid var(--border);
+		}
+		
+		.virtual-item .product-name {
+			font-weight: 500;
+			color: var(--text);
+		}
+		
+		.virtual-item .product-price {
+			color: var(--primary);
+			font-weight: 600;
+		}
+		
+		.virtual-item .product-rating {
+			color: var(--accent);
+		}
+		
+		/* Lazy Loading Styles */
+		.lazy {
+			opacity: 0.5;
+			transition: opacity 0.3s ease;
+		}
+		
+		.lazy.loaded {
+			opacity: 1;
+		}
+		
+		/* Test Results Styles */
+		.test-results {
+			position: fixed;
+			top: 20px;
+			right: 20px;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 12px;
+			padding: 20px;
+			max-width: 400px;
+			z-index: 10000;
+			box-shadow: var(--shadow);
+		}
+		
+		.test-results h3 {
+			margin: 0 0 16px 0;
+			color: var(--primary);
+		}
+		
+		.test-item {
+			margin-bottom: 4px;
+			padding: 4px;
+			border-radius: 4px;
+			font-size: 12px;
+		}
+		
+		.test-item.pass {
+			background: var(--good);
+			color: #0B1220;
+		}
+		
+		.test-item.fail {
+			background: var(--bad);
+			color: #0B1220;
+		}
+
+		@media (max-width: 768px) {
+			.sidebar { display: none; }
+			.action-drawer { display: none; }
+			.main-content { padding: 16px; }
+			.kpi-bar { grid-template-columns: repeat(2, 1fr); }
+			.decision-factors { grid-template-columns: 1fr; }
+			.decision-reasons { grid-template-columns: 1fr; }
+			.pricing-grid { grid-template-columns: 1fr; }
+			.analytics-grid { grid-template-columns: 1fr; }
+			.insights-grid { grid-template-columns: 1fr; }
+		}
+
+		/* Print */
+		@media print {
+			.header, .sidebar, .action-drawer, .btn { display: none !important; }
+			.main-content { padding: 0; }
+			.kpi-card, .analytics-canvas, .decision-center { break-inside: avoid; }
+		}
+	</style>
+</head>
+<body>
+	<div class="app-container">
+		<!-- Header fisso -->
+		<header class="header">
+			<div class="header-inner">
+				<div style="display: flex; align-items: center; gap: 16px;">
+					<div class="brand" data-i18n="app_name">ViralloAI</div>
+					<div class="breadcrumb" id="breadcrumb" data-i18n="nav.overview">Overview</div>
+				</div>
+						<div class="header-actions">
+			<!-- Language Switcher -->
+			<div class="lang-switch" role="group" aria-label="Language switch">
+				<button data-lang="it" aria-pressed="true" aria-label="Italiano" class="lang-btn active">🇮🇹</button>
+				<button data-lang="en" aria-pressed="false" aria-label="English" class="lang-btn">🇬🇧</button>
+				<button data-lang="es" aria-pressed="false" aria-label="Español" class="lang-btn">🇪🇸</button>
+			</div>
+						<button class="btn" id="liveDataToggle" style="font-size: 12px;">🌐 Offline</button>
+						<button class="btn" id="backendConnectBtn" onclick="openBackendLogin()" title="Connetti al backend">🔗 Backend</button>
+						<span id="backendStatus" style="font-size:12px;color:var(--muted);margin-left:6px">disconnesso</span>
+						<button class="btn" id="themeToggle" aria-label="Toggle tema">🌙</button>
+		</div>
+			</div>
+		</header>
+
+		<div class="main-layout">
+			<!-- Sidebar navigation -->
+			<aside class="sidebar">
+				<nav class="sidebar-nav">
+					<a href="#overview" class="nav-item active" data-section="overview">
+						<span class="nav-icon">📊</span>
+						<span data-i18n="nav.overview">Overview</span>
+					</a>
+					<a href="#portfolio" class="nav-item" data-section="portfolio">
+						<span class="nav-icon">📦</span>
+						<span data-i18n="nav.portfolio">Portfolio Prodotti</span>
+					</a>
+					<a href="#decision" class="nav-item" data-section="decision">
+						<span class="nav-icon">🎯</span>
+						<span data-i18n="nav.decision">AI Decision Center</span>
+					</a>
+					<a href="#analytics" class="nav-item" data-section="analytics">
+						<span class="nav-icon">📈</span>
+						<span data-i18n="nav.analytics">Analitiche</span>
+					</a>
+					<a href="#trends" class="nav-item" data-section="trends">
+						<span class="nav-icon">🔥</span>
+						<span data-i18n="nav.trends">Trend Radar</span>
+					</a>
+					<a href="#ai-studio" class="nav-item" data-section="ai-studio">
+						<span class="nav-icon">🤖</span>
+						<span data-i18n="nav.ai_studio">AI Studio</span>
+					</a>
+					<a href="#settings" class="nav-item" data-section="settings">
+						<span class="nav-icon">⚙️</span>
+						<span data-i18n="nav.settings">Impostazioni</span>
+					</a>
+					<a href="#upgrade" class="nav-item" data-section="upgrade">
+						<span class="nav-icon">🚀</span>
+						<span data-i18n="nav.upgrade">Upgrade Piano</span>
+					</a>
+				</nav>
+			</aside>
+
+			<!-- Main content area -->
+			<div class="content-area">
+				<!-- Content header -->
+				<div class="content-header">
+					<h1 class="content-title" id="contentTitle">Overview</h1>
+					<p class="content-subtitle" id="contentSubtitle">Panoramica completa del portfolio e performance</p>
+				</div>
+
+				<!-- Content body -->
+				<div class="content-body">
+					<!-- Main content -->
+					<main class="main-content">
+						<!-- Overview Section -->
+						<section id="overview" class="section active">
+							<!-- KPI Bar -->
+							<div class="kpi-bar">
+								<div class="kpi-card">
+									<div class="kpi-value" id="kpiProducts">0</div>
+									<div class="kpi-label">Prodotti Monitorati</div>
+									<div class="kpi-trend up">+12% vs mese scorso</div>
+								</div>
+								<div class="kpi-card">
+									<div class="kpi-value" id="kpiWinRate">0%</div>
+									<div class="kpi-label">Win Rate Stimato</div>
+									<div class="kpi-trend up">+5% vs target</div>
+								</div>
+								<div class="kpi-card">
+									<div class="kpi-value" id="kpiROAS">0.0</div>
+									<div class="kpi-label">ROAS Medio Atteso</div>
+									<div class="kpi-trend up">+0.3 vs benchmark</div>
+								</div>
+								<div class="kpi-card">
+									<div class="kpi-value" id="kpiMargin">€0</div>
+									<div class="kpi-label">Margine Medio Unit.</div>
+									<div class="kpi-trend up">+€2.5 vs media</div>
+								</div>
+								<div class="kpi-card">
+									<div class="kpi-value" id="kpiMomentum">0%</div>
+									<div class="kpi-label">Momentum Medio</div>
+									<div class="kpi-trend up">+8% vs trend</div>
+								</div>
+							</div>
+
+							<!-- Analytics Canvas -->
+							<div class="analytics-canvas">
+								<div class="canvas-header">
+									<div class="canvas-title">Heatmap Opportunità</div>
+									<div style="color: var(--muted); font-size: 14px;">Categoria × Momentum</div>
+								</div>
+								<div class="chart-container">
+									<canvas class="chart" id="heatmapChart" width="800" height="300"></canvas>
+								</div>
+							</div>
+
+							<!-- Top Products -->
+							<div class="analytics-canvas">
+								<div class="canvas-header">
+									<div class="canvas-title">Top 5 Prodotti per Opportunity Score</div>
+									<button class="btn" onclick="routeTo('portfolio')">Vedi Tutti</button>
+								</div>
+								<div id="topProductsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+									<!-- Top products will be loaded here -->
+								</div>
+							</div>
+						</section>
+
+						<!-- Portfolio Section -->
+						<section id="portfolio" class="section" style="display: none;">
+							<div class="portfolio-table">
+								<div class="table-header">
+									<div class="table-title">Portfolio Prodotti</div>
+								</div>
+								<table class="table">
+									<thead>
+										<tr>
+											<th>Prodotto</th>
+											<th>Prezzo</th>
+											<th>Rating</th>
+											<th>Reviews</th>
+											<th>Momentum 12m</th>
+											<th>Micro-trend 14g</th>
+											<th>Volatilità</th>
+											<th>OppScore</th>
+											<th>Verdetto</th>
+											<th>🔮 Predictor</th>
+										</tr>
+									</thead>
+									<tbody id="portfolioTableBody">
+										<!-- Portfolio rows will be loaded here -->
+									</tbody>
+								</table>
+							</div>
+						</section>
+
+						<!-- AI Decision Center -->
+						<section id="decision" class="section" style="display: none;">
+							<div class="decision-center">
+								<div class="decision-header">
+									<div class="decision-verdict verdict-testare" id="decisionVerdict">TESTARE</div>
+									<div class="decision-confidence" id="decisionConfidence">Confidenza: Media</div>
+								</div>
+
+								<!-- Compact stats row -->
+								<div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+									<div class="factor-pill">OppScore: <strong id="decOppScore">72</strong></div>
+									<div class="factor-pill">Momentum: <strong id="decMomentum">+12%</strong></div>
+									<div class="factor-pill">Margin: <strong id="decMargin">18%</strong></div>
+									<div class="factor-pill">ROAS: <strong id="decROAS">1.4x</strong></div>
+								</div>
+
+								<div class="decision-factors" id="decisionFactors">
+									<!-- Decision factors will be loaded here -->
+								</div>
+
+								<div class="decision-reasons">
+									<div class="reasons-box">
+										<div class="reasons-title">Motivi Positivi</div>
+										<ul class="reasons-list" id="positiveReasons">
+											<!-- Positive reasons will be loaded here -->
+										</ul>
+									</div>
+									<div class="reasons-box">
+										<div class="reasons-title">Watchouts</div>
+										<ul class="reasons-list" id="watchouts">
+											<!-- Watchouts will be loaded here -->
+										</ul>
+									</div>
+								</div>
+
+								<div class="decision-actions">
+									<button class="btn btn-primary" onclick="openProfitSimulator()">💰 Apri Profit Simulator</button>
+									<button class="btn" onclick="generateAds()">📢 Genera Ads/UGC</button>
+									<button class="btn btn-success" onclick="addToFavorites()">❤️ Aggiungi a Preferiti</button>
+									<button class="btn" onclick="openSourcing()">🔍 Apri Sourcing</button>
+								</div>
+							</div>
+						</section>
+
+						<!-- Analytics Section (redesigned) -->
+						<section id="analytics" class="section" style="display: none;">
+							<div class="content-header" style="padding: 16px 24px;">
+								<h2 class="content-title" data-i18n="analytics.title">Analitiche</h2>
+								<p class="content-subtitle small" data-i18n="analytics.subtitle">Andamento, KPI e previsioni integrate</p>
+							</div>
+
+							<div style="display:flex;gap:16px;align-items:center;padding:12px 24px;">
+								<select id="analyticsProductSelect" class="btn" style="min-width:260px"></select>
+								<div style="flex:1"></div>
+								<button class="btn" onclick="refreshAnalytics()">🔄 <span data-i18n="ui.refresh">Aggiorna</span></button>
+							</div>
+
+							<div style="padding:0 24px 24px 24px;">
+								<div class="kpi-bar" id="analyticsKpis"></div>
+								<div class="analytics-grid small-left" style="grid-template-columns: 2fr 1fr; gap: 20px; margin-top: 16px;">
+									<div class="card">
+										<div style="height:180px;position:relative">
+											<canvas id="analyticsMainChart"></canvas>
+										</div>
+										<div class="legend" style="margin-top:10px">
+											<div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:var(--primary)"></div><div class="small" data-i18n="analytics.actual">Storico</div></div>
+											<div style="display:flex;gap:8px;align-items:center"><div class="dot" style="background:var(--warn)"></div><div class="small" data-i18n="analytics.prediction">Previsione</div></div>
+										</div>
+									</div>
+									<div style="display:flex;flex-direction:column;gap:12px">
+										<div class="card" style="flex:1;display:flex;flex-direction:column;">
+											<div class="small" style="margin-bottom:8px">Canali - Ultimi 7 giorni</div>
+											<canvas id="analyticsChannelsChart" style="height:120px"></canvas>
+										</div>
+										<div class="card" id="predictorPanelContainer" style="flex:1;overflow:auto;padding:12px"></div>
+									</div>
+								</div>
+							</div>
+						</section>
+
+						<!-- Trends Section -->
+						<section id="trends" class="section" style="display: none;">
+							<div class="analytics-canvas" style="padding:18px; border-radius:12px;">
+									<div class="canvas-header">
+										<div style="display:flex;flex-direction:column">
+											<div class="canvas-title">Trend Radar</div>
+											<div class="small" style="color:var(--muted);font-size:13px">Panoramica delle categorie e segnali di crescita</div>
+										</div>
+										<div style="display:flex;gap:8px;align-items:center">
+											<button class="btn" onclick="refreshTrends()">🔄 Aggiorna</button>
+											<button class="btn" onclick="exportTrendRadar()">⬇️ Esporta</button>
+										</div>
+									</div>
+									<div style="display:flex;gap:16px;align-items:stretch;">
+										<div class="chart-container" style="flex:1;height:320px;">
+											<canvas class="chart" id="trendChart" width="800" height="320"></canvas>
+										</div>
+										<div style="width:360px;display:flex;flex-direction:column;gap:12px;">
+											<div style="background:var(--surface);border:1px solid var(--border);padding:12px;border-radius:10px;">
+												<div style="font-size:13px;color:var(--muted)">Leading Indicator</div>
+												<div id="trendLeading" style="margin-top:8px;font-weight:700">-</div>
+											</div>
+											<div id="trendTopPanel" style="background:var(--panel);border:1px solid var(--border);padding:8px;border-radius:10px;overflow:auto;">Caricamento...</div>
+											<div style="background:var(--surface);border:1px solid var(--border);padding:10px;border-radius:10px;">
+												<div style="font-size:13px;color:var(--muted)">Suggerimenti</div>
+												<ul id="trendTips" style="margin:8px 0 0 0;padding-left:18px;color:var(--muted)"><li>Guarda i prodotti con micro-momentum positivo</li><li>Controlla la disponibilità di fornitura</li></ul>
+											</div>
+										</div>
+									</div>
+								</div>
+						</section>
+
+						<!-- AI Studio Section -->
+						<section id="ai-studio" class="section" style="display: none;">
+							<div class="analytics-canvas" style="padding:18px; border-radius:12px;">
+								<div class="canvas-header">
+									<div style="display:flex;flex-direction:column">
+										<div class="canvas-title">AI Studio</div>
+										<div class="small" style="color:var(--muted);font-size:13px">Copy, prompt e generatori per campagne e creatività</div>
+									</div>
+									<div style="display:flex;gap:8px;align-items:center">
+										<button class="btn" onclick="openAiPlayground()">🧪 Playground</button>
+										<button class="btn" onclick="saveAiTemplate()">💾 Salva Template</button>
+									</div>
+								</div>
+								<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+									<div>
+										<div style="margin-bottom: 16px;">
+											<label style="display: block; margin-bottom: 8px; font-weight: 500;">Seleziona Prodotto</label>
+											<select class="btn" id="copyProduct" style="width: 100%;">
+												<option value="">Scegli un prodotto...</option>
+											</select>
+										</div>
+										<div style="margin-bottom: 16px;">
+											<label style="display: block; margin-bottom: 8px; font-weight: 500;">Target</label>
+											<input type="text" class="btn" id="copyTarget" placeholder="es. smart worker, studenti" style="width: 100%;">
+										</div>
+										<div style="margin-bottom: 16px;">
+											<label style="display: block; margin-bottom: 8px; font-weight: 500;">Pain Point</label>
+											<input type="text" class="btn" id="copyPain" placeholder="es. tempi lunghi, qualità scarsa" style="width: 100%;">
+										</div>
+										<div style="margin-bottom: 16px;">
+											<label style="display: block; margin-bottom: 8px; font-weight: 500;">Tono</label>
+											<select class="btn" id="copyTone" style="width: 100%;">
+												<option value="autorevole_moderno">Autorevole & Moderno</option>
+												<option value="persuasivo_soft">Persuasivo Soft</option>
+												<option value="diretto_performance">Diretto & Performance</option>
+											</select>
+										</div>
+										<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+											<button class="btn btn-primary" onclick="generateCopy()">📝 Genera Copy</button>
+											<button class="btn" onclick="generateAds()">📢 Auto Ads</button>
+											<button class="btn" onclick="generateSlogans()">💬 Slogan</button>
+										</div>
+									</div>
+									<div id="copyOutput" style="background: var(--panel); border-radius: 8px; padding: 12px; min-height: 200px; display:flex;flex-direction:column;">
+										<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+											<div style="color:var(--muted);font-size:13px">Output</div>
+											<div style="display:flex;gap:8px;">
+												<button class="btn" onclick="copyOutputToClipboard()">📋 Copia</button>
+												<button class="btn" onclick="exportCopyOutput()">⬇️ Esporta</button>
+												<button class="btn" onclick="clearCopyOutput()">🗑️ Pulisci</button>
+											</div>
+										</div>
+										<pre id="copyOutputPre" style="flex:1; overflow:auto; margin:0; padding:12px; background:transparent; border-radius:8px; color:var(--text);">Seleziona un prodotto e genera copy</pre>
+									</div>
+								</div>
+							</div>
+						</section>
+
+						<!-- Settings Section -->
+						<section id="settings" class="section" style="display: none;">
+							<div class="analytics-canvas">
+								<div class="canvas-header">
+									<div class="canvas-title">Impostazioni</div>
+								</div>
+								<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+								<div>
+									<label style="display:block;margin-bottom:8px;font-weight:500">Backend URL</label>
+									<input id="backendUrlInput" class="btn" placeholder="http://localhost:4000" />
+								</div>
+
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Modalità Live Data</label>
+										<select class="btn" id="modeSelect" style="width: 100%;">
+											<option value="offline">Offline</option>
+											<option value="online">Online</option>
+										</select>
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Google Trends API</label>
+										<input type="password" class="btn" id="apiTrends" placeholder="API Key" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Amazon API</label>
+										<input type="password" class="btn" id="apiAmazon" placeholder="API Key" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">AliExpress API</label>
+										<input type="password" class="btn" id="apiAli" placeholder="API Key" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">eBay API</label>
+										<input type="password" class="btn" id="apiEbay" placeholder="API Key" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Score Minimo</label>
+										<input type="number" class="btn" id="scoreMin" value="75" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Momentum Minimo %</label>
+										<input type="number" class="btn" id="momentumMin" value="12" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Target ROAS</label>
+										<input type="number" class="btn" id="targetROAS" value="1.6" step="0.1" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Margine Minimo €</label>
+										<input type="number" class="btn" id="minMargin" value="8" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Soglia Notifica Predictor %</label>
+										<input type="number" class="btn" id="predictorThreshold" value="70" min="0" max="100" style="width: 100%;">
+									</div>
+									<div>
+										<label style="display: block; margin-bottom: 8px; font-weight: 500;">Regole SKU (regex)</label>
+										<input type="text" class="btn" id="skuPatternInput" placeholder="es. ^[A-Z0-9-_]{3,64}$" style="width: 100%;" />
+										<div style="display:flex;gap:8px;margin-top:8px;">
+											<input type="number" class="btn" id="skuMinLen" placeholder="Min" style="width:80px" />
+											<input type="number" class="btn" id="skuMaxLen" placeholder="Max" style="width:80px" />
+											<button class="btn" onclick="resetSkuRules()">Reset</button>
+										</div>
+									</div>
+									<div>
+										<label style="display:block;margin-bottom:8px;font-weight:500">Modalità E-commerce</label>
+										<div style="display:flex;gap:8px;align-items:center;">
+											<input type="checkbox" id="ecommerceToggle" />
+											<label for="ecommerceToggle" style="margin:0;">Abilita funzionalità e-commerce</label>
+										</div>
+										<div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+											<select id="ecommercePlatform" class="btn" style="min-width:160px;">
+												<option value="amazon">Amazon</option>
+												<option value="aliexpress">AliExpress</option>
+												<option value="ebay">eBay</option>
+												<option value="none">Nessuno</option>
+											</select>
+											<input id="ecomAffiliateId" class="btn" placeholder="Affiliate ID (opzionale)" style="flex:1" />
+										</div>
+									</div>
+								</div>
+								<div style="margin-top: 20px;">
+									<button class="btn btn-primary" onclick="saveSettings()">💾 Salva Impostazioni</button>
+									<button class="btn" onclick="exportData('csv')">📊 Export CSV</button>
+									<button class="btn" onclick="exportData('json')">📄 Export JSON</button>
+									<button class="btn" onclick="exportData('encrypted')">🔐 Export Cifrato</button>
+								</div>
+								
+								<!-- Testing & Performance Section -->
+								<div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+									<h3 style="margin: 0 0 16px 0; color: var(--primary);">🧪 Testing & Performance</h3>
+									<div style="display: flex; gap: 8px; flex-wrap: wrap;">
+										<button class="btn btn-primary" onclick="runViralloAITests()">🧪 Run Tests</button>
+										<button class="btn" onclick="optimizePerformance()">⚡ Optimize Performance</button>
+										<button class="btn" onclick="getPerformanceMetrics()">📊 Get Metrics</button>
+										<button class="btn" onclick="refreshAnalytics()">📈 Refresh Analytics</button>
+									</div>
+								</div>
+								
+								<!-- Import Section -->
+								<div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+									<h4 style="margin-bottom: 12px;">Import Dati</h4>
+									<div style="display: flex; gap: 12px; align-items: center;">
+										<input type="file" id="importFile" accept=".virallo.enc,.csv,.json" style="display: none;" onchange="handleFileImport(event)">
+										<button class="btn" onclick="document.getElementById('importFile').click()">📁 Scegli File</button>
+										<span style="color: var(--muted); font-size: 14px;">Supporta: .virallo.enc, .csv, .json</span>
+									</div>
+								</div>
+								
+								<!-- Security Section -->
+								<div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border);">
+									<h4 style="margin-bottom: 12px;">🔒 Sicurezza</h4>
+									<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+										<button class="btn" onclick="initializeEncryption()">🔑 Inizializza Cifratura</button>
+										<button class="btn" onclick="loadEncryptionKey()">🔓 Carica Chiave</button>
+										<button class="btn" onclick="wipeAllData()">🗑️ Wipe Dati</button>
+										<button class="btn" onclick="rotateEncryptionKey()">🔄 Rotazione Chiave</button>
+									</div>
+								</div>
+							</div>
+						</section>
+
+						<!-- Upgrade Piano Section -->
+						<section id="upgrade" class="section" style="display: none;">
+							<div class="analytics-canvas">
+								<div class="canvas-header">
+									<div class="canvas-title">Piani di Upgrade</div>
+									<div style="color: var(--muted); font-size: 14px;">Scegli il piano perfetto per le tue esigenze</div>
+								</div>
+								
+								<div class="pricing-grid">
+									<!-- Free Plan -->
+									<div class="pricing-card">
+										<div class="pricing-title">Free</div>
+										<div class="pricing-price">€0<span style="font-size: 16px;">/mese</span></div>
+										<div class="pricing-subtitle">Perfetto per iniziare</div>
+										<ul class="pricing-features">
+											<li>Dashboard base</li>
+											<li>Trend Radar base</li>
+											<li>3 valutazioni "Conviene?"/giorno</li>
+											<li>Export CSV</li>
+											<li>Wishlist base</li>
+											<li class="locked">Confronto prodotti</li>
+											<li class="locked">Copy/Ads Studio</li>
+											<li class="locked">Profit Simulator Pro</li>
+											<li class="locked">Live Data API</li>
+										</ul>
+										<button class="pricing-cta secondary" onclick="showUpgradeModal('free')">Piano Attuale</button>
+									</div>
+
+									<!-- Pro Plan -->
+									<div class="pricing-card recommended">
+										<div class="pricing-badge">Consigliato</div>
+										<div class="pricing-title">Pro</div>
+										<div class="pricing-price">€9<span style="font-size: 16px;">/mese</span></div>
+										<div class="pricing-subtitle">Per professionisti seri</div>
+										<ul class="pricing-features">
+											<li>Tutte le funzioni Free</li>
+											<li>Confronto fino a 3 prodotti</li>
+											<li>Copy/Ads Studio completo</li>
+											<li>Profit Simulator Pro</li>
+											<li>Bandit Tester</li>
+											<li>Export JSON/PDF</li>
+											<li>Analitiche avanzate</li>
+											<li class="locked">Live Data API</li>
+											<li class="locked">Sourcing avanzato</li>
+										</ul>
+										<button class="pricing-cta primary" onclick="showUpgradeModal('pro')">Upgrade a Pro</button>
+									</div>
+
+									<!-- Aziendale Plan -->
+									<div class="pricing-card">
+										<div class="pricing-title">Aziendale</div>
+										<div class="pricing-price">€29<span style="font-size: 16px;">/mese</span></div>
+										<div class="pricing-subtitle">Per team e agenzie</div>
+										<ul class="pricing-features">
+											<li>Tutto del Pro</li>
+											<li>Live Data (API complete)</li>
+											<li>Sourcing avanzato</li>
+											<li>Opportunità prioritarie</li>
+											<li>100 valutazioni/giorno</li>
+											<li>Supporto prioritario</li>
+											<li>Analisi competitor</li>
+											<li>Report personalizzati</li>
+											<li>Integrazione API</li>
+										</ul>
+										<button class="pricing-cta primary" onclick="showUpgradeModal('enterprise')">Upgrade Aziendale</button>
+									</div>
+								</div>
+
+								<div style="text-align: center; color: var(--muted); font-size: 14px; margin-top: 24px;">
+									💳 Pagamento sicuro • 🔄 Cancellazione in qualsiasi momento • 📧 Supporto incluso
+								</div>
+							</div>
+						</section>
+					</main>
+
+					<!-- Action Drawer -->
+					<aside class="action-drawer">
+						<button class="drawer-toggle" id="drawerToggle" aria-label="Toggle drawer">◀</button>
+						
+						<div class="drawer-section">
+							<div class="drawer-title">Azioni Rapide</div>
+							<div class="drawer-actions">
+								<button class="btn" onclick="exportData('csv')">📊 <span data-i18n="export.csv">Export CSV</span></button>
+								<button class="btn" onclick="exportData('json')">📄 <span data-i18n="export.json">Export JSON</span></button>
+								<button class="btn" onclick="printReport()">🖨️ Stampa Report</button>
+								<button class="btn" onclick="addToFavorites()">❤️ Aggiungi Preferiti</button>
+							</div>
+						</div>
+
+						<div class="drawer-section">
+							<div class="drawer-title">Preferiti</div>
+							<div class="drawer-content" id="favoritesCount">0 prodotti salvati</div>
+							<div class="drawer-actions">
+								<button class="btn" onclick="viewFavorites()">👁️ Visualizza</button>
+								<button class="btn" onclick="clearFavorites()">🗑️ Svuota</button>
+							</div>
+						</div>
+
+						<div class="drawer-section">
+							<div class="drawer-title">Stato Sistema</div>
+							<div class="drawer-content">
+								<div>Modalità: <span id="systemMode">Offline</span></div>
+								<div>Prodotti: <span id="systemProducts">0</span></div>
+								<div>Trend: <span id="systemTrends">0</span></div>
+								<div>Ultimo aggiornamento: <span id="lastUpdate">Ora</span></div>
+							</div>
+						</div>
+					</aside>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Modals -->
+	<div class="modal" id="productModal">
+		<div class="modal-content">
+			<div class="modal-header">
+				<div class="modal-title">Scheda Prodotto</div>
+				<button class="modal-close" onclick="closeModal('productModal')">✕</button>
+			</div>
+			<div class="modal-body" id="productModalBody">
+				<!-- Product details will be loaded here -->
+			</div>
+		</div>
+	</div>
+
+	<div class="modal" id="backendLoginModal">
+ 		<div class="modal-content">
+ 			<div class="modal-header">
+ 				<div class="modal-title">Backend Login</div>
+ 				<button class="modal-close" onclick="closeModal('backendLoginModal')">✕</button>
+ 			</div>
+ 			<div class="modal-body" style="padding:20px;">
+ 				<div style="display:flex;flex-direction:column;gap:8px;">
+ 					<label>Email / User</label>
+ 					<input id="backendUser" class="btn" placeholder="admin" />
+ 					<label>Password</label>
+ 					<input id="backendPass" type="password" class="btn" placeholder="admin" />
+ 					<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+ 						<button class="btn" onclick="closeModal('backendLoginModal')">Annulla</button>
+ 						<button class="btn btn-primary" onclick="performBackendLogin()">Connetti</button>
+ 					</div>
+ 				</div>
+ 			</div>
+ 		</div>
+ 	</div>
+
+	<div class="modal" id="profitModal">
+		<div class="modal-content">
+			<div class="modal-header">
+				<div class="modal-title">Profit Simulator</div>
+				<button class="modal-close" onclick="closeModal('profitModal')">✕</button>
+			</div>
+			<div class="modal-body" id="profitModalBody">
+				<!-- Profit simulator will be loaded here -->
+			</div>
+		</div>
+	</div>
+
+	<div class="modal" id="upgradeModal">
+		<div class="modal-content">
+			<div class="modal-header">
+				<div class="modal-title">Conferma Upgrade</div>
+				<button class="modal-close" onclick="closeModal('upgradeModal')">✕</button>
+			</div>
+			<div class="modal-body" id="upgradeModalBody">
+				<!-- Upgrade confirmation will be loaded here -->
+			</div>
+		</div>
+	</div>
+
+	        <!-- Security Module -->
+        <script src="viralloai_security.js"></script>
+        
+        <!-- Testing & Performance Modules -->
+        <script src="viralloai_testing.js"></script>
+        <script src="viralloai_performance.js"></script>
+        <script src="viralloai_analytics.js"></script>
+	
+	<!-- Chart.js CDN - used for responsive charts with tooltips -->
+	<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+	<script>
+	// ===== ViralloAI Enterprise Redesign - Core JS =====
+	// Data layer, metrics, decision engine, charts, rendering, navigation
+
+	// ===== CLIENT-SIDE ENCRYPTION SYSTEM =====
+	// Zero-knowledge encryption for user data using Web Crypto API
+	
+	class CryptoManager {
+		constructor() {
+			this.key = null;
+			this.salt = null;
+			this.iterations = 250000; // Configurable PBKDF2 iterations
+		}
+		
+		// Generate random salt
+		async generateSalt() {
+			const salt = new Uint8Array(16);
+			crypto.getRandomValues(salt);
+			return salt;
+		}
+		
+		// Derive key from passphrase using PBKDF2
+		async deriveKey(passphrase, salt) {
+			const encoder = new TextEncoder();
+			const keyMaterial = await crypto.subtle.importKey(
+				'raw',
+				encoder.encode(passphrase),
+				{ name: 'PBKDF2' },
+				false,
+				['deriveBits', 'deriveKey']
+			);
+			
+			const key = await crypto.subtle.deriveKey(
+				{
+					name: 'PBKDF2',
+					salt: salt,
+					iterations: this.iterations,
+					hash: 'SHA-256'
+				},
+				keyMaterial,
+				{ name: 'AES-GCM', length: 256 },
+				false,
+				['encrypt', 'decrypt']
+			);
+			
+			return key;
+		}
+		
+		// Encrypt data with AES-GCM
+		async encrypt(data, key) {
+			const iv = crypto.getRandomValues(new Uint8Array(12));
+			const encoder = new TextEncoder();
+			const encodedData = encoder.encode(JSON.stringify(data));
+			
+			const encrypted = await crypto.subtle.encrypt(
+				{ name: 'AES-GCM', iv: iv },
+				key,
+				encodedData
+			);
+			
+			return {
+				data: Array.from(new Uint8Array(encrypted)),
+				iv: Array.from(iv),
+				version: 1,
+				timestamp: Date.now()
+			};
+		}
+		
+		// Decrypt data with AES-GCM
+		async decrypt(encryptedData, key) {
+			try {
+				const decrypted = await crypto.subtle.decrypt(
+					{ name: 'AES-GCM', iv: new Uint8Array(encryptedData.iv) },
+					key,
+					new Uint8Array(encryptedData.data)
+				);
+				
+				const decoder = new TextDecoder();
+				return JSON.parse(decoder.decode(decrypted));
+			} catch (error) {
+				console.warn('Decryption failed:', error);
+				return null;
+			}
+		}
+		
+		// Initialize encryption with passphrase
+		async initialize(passphrase) {
+			if (!passphrase || passphrase.length < 8) {
+				throw new Error('Passphrase must be at least 8 characters');
+			}
+			
+			this.salt = await this.generateSalt();
+			this.key = await this.deriveKey(passphrase, this.salt);
+			
+			// Store salt for future use
+			const saltKey = 'viralloai:crypto:salt';
+			localStorage.setItem(saltKey, JSON.stringify(Array.from(this.salt)));
+			
+			return true;
+		}
+		
+		// Load existing salt and derive key
+		async loadKey(passphrase) {
+			const saltKey = 'viralloai:crypto:salt';
+			const storedSalt = localStorage.getItem(saltKey);
+			
+			if (!storedSalt) {
+				throw new Error('No encryption salt found. Please initialize encryption first.');
+			}
+			
+			this.salt = new Uint8Array(JSON.parse(storedSalt));
+			this.key = await this.deriveKey(passphrase, this.salt);
+			return true;
+		}
+		
+		// Clear key from memory
+		clearKey() {
+			this.key = null;
+		}
+		
+		// Check if encryption is initialized
+		isInitialized() {
+			return localStorage.getItem('viralloai:crypto:salt') !== null;
+		}
+		
+		// Check if key is loaded
+		isKeyLoaded() {
+			return this.key !== null;
+		}
+	}
+	
+	// Initialize crypto manager
+	const cryptoManager = new CryptoManager();
+	
+	// Enhanced storage with encryption
+	const store = { 
+		get: (k, f) => { 
+			try { 
+				const v = localStorage.getItem(k); 
+				if (!v) return f;
+				
+				// Check if data is encrypted
+				const parsed = JSON.parse(v);
+				if (parsed && parsed.data && parsed.iv && parsed.version) {
+					// Encrypted data - need to decrypt
+					if (!cryptoManager.isKeyLoaded()) {
+						console.warn('Encrypted data found but no key loaded');
+						return f;
+					}
+					
+					return cryptoManager.decrypt(parsed, cryptoManager.key) || f;
+				}
+				
+				return parsed;
+			} catch { 
+				return f; 
+			} 
+		},
+		set: (k, v, encrypt = false) => { 
+			try { 
+				if (encrypt && cryptoManager.isKeyLoaded()) {
+					// Encrypt sensitive data
+					cryptoManager.encrypt(v, cryptoManager.key).then(encrypted => {
+						localStorage.setItem(k, JSON.stringify(encrypted));
+					});
+				} else {
+					localStorage.setItem(k, JSON.stringify(v));
+				}
+			} catch {} 
+		}
+	};
+	
+	const session = { 
+		get: (k,f) => { try { const v = sessionStorage.getItem(k); return v ? JSON.parse(v) : f; } catch { return f; } },
+		set: (k,v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch {} }
+	};
+
+	// Settings & Data Layer
+	const SETTINGS = store.get('viralloai:settings', {
+		mode: 'offline',
+		apiKeys: { googleTrends: '', amazon: '', aliexpress: '', ebay: '' },
+		copy: { tone: 'autorevole_moderno', lang: 'it' },
+		alert: { scoreMin: 75, momentumMinPct: 12, targetROAS: 1.6, minMargin: 8 },
+		predictorThreshold: 70
+	});
+
+	// i18n System
+	const I18N = {
+		it: {
+			app_name: "ViralloAI",
+			nav: {
+				overview: "Overview",
+				portfolio: "Portfolio Prodotti",
+				decision: "AI Decision Center",
+				analytics: "Analitiche",
+				trends: "Trend Radar",
+				ai_studio: "AI Studio",
+				settings: "Impostazioni",
+				upgrade: "Upgrade Piano"
+			},
+			filters: {
+				search_placeholder: "Cerca prodotto...",
+				sort_by: "Ordina per",
+				price: "Prezzo",
+				rating: "Valutazione",
+				trend: "Trend"
+			},
+			cards: {
+				buy_amazon: "Compra su Amazon",
+				buy_aliexpress: "Compra su AliExpress",
+				buy_ebay: "Compra su eBay",
+				reviews_short: "{{rating}} · {{count}} recensioni",
+				momentum_badge_hot: "Caldo",
+				predictor_badge_buy: "Compra Ora",
+				predictor_badge_hold: "Attendi",
+				predictor_badge_avoid: "Non Consigliato"
+			},
+			predictor: {
+				title: "Trend Predictor",
+				prob_next_30d: "Probabilità prossimi 30 giorni",
+				projected_growth: "Crescita prevista",
+				advice_buy: "Conviene comprare ora",
+				advice_hold: "Meglio attendere",
+				advice_avoid: "Non consigliato"
+			},
+			export: {
+				csv: "Esporta CSV",
+				json: "Esporta JSON",
+				pdf: "Esporta PDF"
+			},
+			system: {
+				loading: "Caricamento…",
+				error_generic: "Si è verificato un errore",
+				no_results: "Nessun risultato"
+			}
+		},
+		en: {
+			app_name: "ViralloAI",
+			nav: {
+				overview: "Overview",
+				portfolio: "Product Portfolio",
+				decision: "AI Decision Center",
+				analytics: "Analytics",
+				trends: "Trend Radar",
+				ai_studio: "AI Studio",
+				settings: "Settings",
+				upgrade: "Upgrade Plan"
+			},
+			filters: {
+				search_placeholder: "Search product...",
+				sort_by: "Sort by",
+				price: "Price",
+				rating: "Rating",
+				trend: "Trend"
+			},
+			cards: {
+				buy_amazon: "Buy on Amazon",
+				buy_aliexpress: "Buy on AliExpress",
+				buy_ebay: "Buy on eBay",
+				reviews_short: "{{rating}} · {{count}} reviews",
+				momentum_badge_hot: "Hot",
+				predictor_badge_buy: "Buy Now",
+				predictor_badge_hold: "Wait",
+				predictor_badge_avoid: "Not Recommended"
+			},
+			predictor: {
+				title: "Trend Predictor",
+				prob_next_30d: "Probability next 30 days",
+				projected_growth: "Projected growth",
+				advice_buy: "Good to buy now",
+				advice_hold: "Better to wait",
+				advice_avoid: "Not recommended"
+			},
+			export: {
+				csv: "Export CSV",
+				json: "Export JSON",
+				pdf: "Export PDF"
+			},
+			system: {
+				loading: "Loading…",
+				error_generic: "An error occurred",
+				no_results: "No results"
+			}
+		},
+		es: {
+			app_name: "ViralloAI",
+			nav: {
+				overview: "Resumen",
+				portfolio: "Portafolio de Productos",
+				decision: "Centro de Decisión IA",
+				analytics: "Analíticas",
+				trends: "Radar de Tendencias",
+				ai_studio: "Estudio IA",
+				settings: "Configuración",
+				upgrade: "Plan de Actualización"
+			},
+			filters: {
+				search_placeholder: "Buscar producto...",
+				sort_by: "Ordenar por",
+				price: "Precio",
+				rating: "Valoración",
+				trend: "Tendencia"
+			},
+			cards: {
+				buy_amazon: "Comprar en Amazon",
+				buy_aliexpress: "Comprar en AliExpress",
+				buy_ebay: "Comprar en eBay",
+				reviews_short: "{{rating}} · {{count}} reseñas",
+				momentum_badge_hot: "Caliente",
+				predictor_badge_buy: "Comprar Ahora",
+				predictor_badge_hold: "Esperar",
+				predictor_badge_avoid: "No Recomendado"
+			},
+			predictor: {
+				title: "Predictor de Tendencias",
+				prob_next_30d: "Probabilidad próximos 30 días",
+				projected_growth: "Crecimiento proyectado",
+				advice_buy: "Conviene comprar ahora",
+				advice_hold: "Mejor esperar",
+				advice_avoid: "No recomendado"
+			},
+			export: {
+				csv: "Exportar CSV",
+				json: "Exportar JSON",
+				pdf: "Exportar PDF"
+			},
+			system: {
+				loading: "Cargando…",
+				error_generic: "Se produjo un error",
+				no_results: "Sin resultados"
+			}
+		}
+	};
+
+	let currentLang = store.get('viralloai:lang', 'it');
+	const AFF_IDS = store.get('viralloai:aff', { amazon: '', aliexpress: '', ebay: '' });
+
+	// ===== SECURITY & SANITIZATION =====
+	// Input sanitization and XSS prevention
+	
+	class SecurityManager {
+		constructor() {
+			this.allowedTags = ['b', 'i', 'em', 'strong', 'code', 'pre'];
+			this.allowedAttributes = ['class', 'id', 'title', 'aria-label'];
+		}
+		
+		// Sanitize HTML input
+		sanitizeHTML(input, allowHTML = false) {
+			if (!input || typeof input !== 'string') return '';
+			
+			if (!allowHTML) {
+				// Strip all HTML tags
+				return input.replace(/<[^>]*>/g, '');
+			}
+			
+			// Allow only specific tags and attributes
+			const div = document.createElement('div');
+			div.innerHTML = input;
+			
+			// Remove all tags except allowed ones
+			const walker = document.createTreeWalker(
+				div,
+				NodeFilter.SHOW_ELEMENT,
+				null,
+				false
+			);
+			
+			const nodesToRemove = [];
+			let node;
+			while (node = walker.nextNode()) {
+				if (!this.allowedTags.includes(node.tagName.toLowerCase())) {
+					nodesToRemove.push(node);
+				} else {
+					// Remove disallowed attributes
+					const attrs = Array.from(node.attributes);
+					attrs.forEach(attr => {
+						if (!this.allowedAttributes.includes(attr.name)) {
+							node.removeAttribute(attr.name);
+						}
+					});
+				}
+			}
+			
+			nodesToRemove.forEach(node => node.remove());
+			return div.innerHTML;
+		}
+		
+		// Validate and sanitize user input
+		validateInput(input, type = 'text', maxLength = 1000) {
+			if (!input || typeof input !== 'string') return '';
+			
+			const sanitized = this.sanitizeHTML(input.trim());
+			
+			if (sanitized.length > maxLength) {
+				return sanitized.substring(0, maxLength);
+			}
+			
+			// Type-specific validation
+			switch (type) {
+				case 'email':
+					const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+					return emailRegex.test(sanitized) ? sanitized : '';
+				case 'url':
+					try {
+						new URL(sanitized);
+						return sanitized;
+					} catch {
+						return '';
+					}
+				case 'number':
+					const num = parseFloat(sanitized);
+					return isNaN(num) ? '' : num.toString();
+				default:
+					return sanitized;
+			}
+		}
+		
+		// Safe DOM manipulation
+		setTextContent(element, text) {
+			if (element && text !== undefined) {
+				element.textContent = this.sanitizeHTML(text);
+			}
+		}
+		
+		setAttribute(element, attr, value) {
+			if (element && attr && value !== undefined) {
+				element.setAttribute(attr, this.sanitizeHTML(value));
+			}
+		}
+		
+		// Generate nonce for CSP
+		generateNonce() {
+			const array = new Uint8Array(16);
+			crypto.getRandomValues(array);
+			return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+		}
+		
+		// Validate affiliate parameters
+		validateAffiliateParams(params) {
+			const allowedKeys = ['amazon', 'aliexpress', 'ebay'];
+			const sanitized = {};
+			
+			allowedKeys.forEach(key => {
+				if (params[key] && typeof params[key] === 'string') {
+					sanitized[key] = this.validateInput(params[key], 'text', 100);
+				}
+			});
+			
+			return sanitized;
+		}
+	}
+	
+	// Initialize security manager
+	const security = new SecurityManager();
+	
+	// Utilities
+	const fmt = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
+	const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+	const avg = arr => arr.reduce((s, x) => s + x, 0) / (arr.length || 1);
+	const stdev = arr => { const m = avg(arr); return Math.sqrt(avg(arr.map(x => (x - m) ** 2))); };
+
+	// i18n Functions
+	function t(path, vars = {}) {
+		const keys = path.split('.');
+		let value = I18N[currentLang] || I18N.it;
+		
+		for (const key of keys) {
+			value = value?.[key];
+			if (!value) break;
+		}
+		
+		// Fallback to Italian if translation missing
+		if (!value) {
+			value = I18N.it;
+			for (const key of keys) {
+				value = value?.[key];
+				if (!value) return path; // Return key if not found
+			}
+		}
+		
+		// Interpolate variables
+		if (typeof value === 'string') {
+			return value.replace(/\{\{(\w+)\}\}/g, (match, key) => vars[key] || match);
+		}
+		
+		return value || path;
+	}
+
+	function applyTranslations(root = document) {
+		// Update data-i18n elements
+		root.querySelectorAll('[data-i18n]').forEach(el => {
+			const key = el.getAttribute('data-i18n');
+			el.textContent = t(key);
+		});
+		
+		// Update data-i18n-attr elements
+		root.querySelectorAll('[data-i18n-attr]').forEach(el => {
+			const attrKey = el.getAttribute('data-i18n-attr');
+			const [key, attrs] = attrKey.split('|');
+			const attrsList = attrs.split(',');
+			
+			attrsList.forEach(attr => {
+				el.setAttribute(attr.trim(), t(key));
+			});
+		});
+		
+		// Update language switcher
+		document.querySelectorAll('.lang-btn').forEach(btn => {
+			const lang = btn.getAttribute('data-lang');
+			btn.setAttribute('aria-pressed', String(lang === currentLang));
+			btn.classList.toggle('active', lang === currentLang);
+		});
+	}
+
+	// Trend Predictor Functions
+	function computePredictor(product) {
+		const m = computeMetrics(product);
+		const micro = (() => {
+			const a = product.microHistory;
+			const r = avg(a.slice(-7));
+			const p = avg(a.slice(-14, -7));
+			return ((r - p) / Math.max(p, 1)) * 100;
+		})();
+		
+		// Base score calculation
+		const base = (
+			clamp(m.score, 0, 100) * 0.4 +
+			clamp((m.momentumPct + 20) / 40 * 100, 0, 100) * 0.3 +
+			clamp(product.rating / 5 * 100, 0, 100) * 0.2 +
+			clamp(Math.min(product.reviewsCount, 8000) / 8000 * 100, 0, 100) * 0.1
+		);
+		
+		// Volatility penalty
+		const volatilityPenalty = m.volatility * 20;
+		
+		// Final probability
+		const prob = clamp((base - volatilityPenalty) * 100, 0, 100);
+		
+		// Determine advice
+		let advice = 'HOLD';
+		let reasonKey = 'predictor.advice_hold';
+		
+		if (prob >= 67) {
+			advice = 'BUY';
+			reasonKey = 'predictor.advice_buy';
+		} else if (prob < 33) {
+			advice = 'AVOID';
+			reasonKey = 'predictor.advice_avoid';
+		}
+		
+		return { prob: Math.round(prob), advice, reasonKey };
+	}
+
+// Lightweight predictor function for product metrics: predicts next `days` points using linear regression
+function predictTrend(productMetrics, days = 7) {
+	// productMetrics is expected to have a numeric history array (e.g., product.history)
+	const series = (productMetrics && productMetrics.history) ? productMetrics.history : productMetrics;
+	if (!series || series.length < 2) return [];
+
+	const n = series.length;
+	const xs = series.map((_, i) => i);
+	const ys = series.map(v => Number(v));
+	const sumX = xs.reduce((s, v) => s + v, 0);
+	const sumY = ys.reduce((s, v) => s + v, 0);
+	const sumXY = xs.reduce((s, v, i) => s + v * ys[i], 0);
+	const sumX2 = xs.reduce((s, v) => s + v * v, 0);
+	const denom = (n * sumX2 - sumX * sumX) || 1;
+	const a = (n * sumXY - sumX * sumY) / denom; // slope
+	const b = (sumY - a * sumX) / n; // intercept
+
+	const preds = [];
+	const lastDate = (productMetrics && productMetrics.dates && productMetrics.dates.length)
+		? new Date(productMetrics.dates[productMetrics.dates.length - 1])
+		: new Date();
+
+	for (let i = 1; i <= days; i++) {
+		const x = n - 1 + i;
+		const y = Math.round(a * x + b);
+		const d = new Date(lastDate.getTime() + i * 24 * 3600 * 1000);
+		preds.push({ date: d.toISOString().slice(0, 10), value: y });
+	}
+	return preds;
+}
+
+	// Renders a richer predictor card and mini-chart using Chart.js
+	function renderPredictorCard(container, product, result) {
+		const card = document.createElement('div');
+		card.className = 'predictor-panel';
+		card.innerHTML = `
+			<div class="predictor-header"><span>🔮</span> <strong style="margin-left:8px">${t('predictor.title')}</strong></div>
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+				<div>
+					<div class="small" style="color:var(--muted)">${t('predictor.prob_next_30d')}</div>
+					<div class="predictor-prob">${result.prob}%</div>
+				</div>
+				<div style="text-align:right">
+					<div class="predictor-badge ${result.advice.toLowerCase()}">${t(`cards.predictor_badge_${result.advice.toLowerCase()}`)}</div>
+					<div class="small" style="margin-top:6px;color:var(--muted)">${t(result.reasonKey)}</div>
+				</div>
+			</div>
+			<div style="margin-top:10px;height:64px"><canvas></canvas></div>
+			<div style="margin-top:8px;font-size:13px;color:var(--muted)">🔗 <a target="_blank" href="https://trends.google.com/trends/explore?q=${encodeURIComponent(product.keyword)}">${t('predictor.view_trends') || 'Vedi su Google Trends'}</a></div>
+		`;
+
+		container.appendChild(card);
+
+		const canvas = card.querySelector('canvas');
+		// Build mini dataset: historical last 12 + 7 predicted
+		const hist = product.history.slice(-12);
+		const preds = predictTrend({ history: product.history }, 7).map(p => p.value);
+		const labels = [];
+		const lastDate = new Date();
+		for (let i = hist.length - 1; i >= 0; i--) {
+			const d = new Date(); d.setDate(d.getDate() - (hist.length - 1 - i)); labels.push(d.toISOString().slice(0,10));
+		}
+		for (let i = 1; i <= preds.length; i++) { const d = new Date(); d.setDate(d.getDate() + i); labels.push(d.toISOString().slice(0,10)); }
+
+		const actualData = hist.concat(new Array(preds.length).fill(null));
+		const predData = new Array(hist.length).fill(null).concat(preds);
+
+		if (window.Chart) {
+			new Chart(canvas.getContext('2d'), {
+				type: 'line', data: { labels, datasets: [
+					{ label: t('analytics.actual'), data: actualData, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--primary'), tension: 0.3, pointRadius: 0, fill: false },
+					{ label: t('analytics.prediction'), data: predData, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--warn'), borderDash: [4,4], tension: 0.3, pointRadius: 0 }
+				] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: true } }, scales: { x: { display: false }, y: { display: false } } }
+			});
+		} else {
+			// fallback drawing
+			const ctx = canvas.getContext('2d'); drawLineChart(ctx, hist.concat(preds), getComputedStyle(document.documentElement).getPropertyValue('--primary') || '#93C5FD', 2);
+		}
+	}
+
+	// Analytics support: populate product selector, kpis and charts
+	function initAnalyticsUI() {
+		const sel = document.getElementById('analyticsProductSelect'); sel.innerHTML = '';
+		PRODUCTS.forEach(p => { const opt = document.createElement('option'); opt.value = p.id; opt.textContent = p.keyword; sel.appendChild(opt); });
+		sel.onchange = () => { const p = PRODUCTS.find(x=>x.id==sel.value); if (p) { updateAnalyticsForProduct(p); } };
+		// select first by default
+		if (PRODUCTS.length) { sel.value = PRODUCTS[0].id; updateAnalyticsForProduct(PRODUCTS[0]); }
+	}
+
+	function updateAnalyticsForProduct(product) {
+		// KPIs
+		const kpiContainer = document.getElementById('analyticsKpis'); kpiContainer.innerHTML = '';
+		const series = product.history;
+		const last = series[series.length-1]; const prev = series[series.length-2] || last;
+		const growth = ((last - prev)/Math.max(prev,1)*100).toFixed(1);
+		const ma7 = Math.round(avg(series.slice(-7)));
+		const volChange = last - series[0];
+		const momentum = Math.round((series[series.length-1] - series[Math.max(0, series.length-8)])/7 || 0);
+		const kpis = [ { label: t('analytics.kpi_growth'), value: growth+'%', color: growth>0? 'var(--good)': growth<0? 'var(--bad)': 'var(--warn)' }, { label: t('analytics.kpi_moving_avg'), value: ma7, color: 'var(--primary)' }, { label: t('analytics.kpi_volume'), value: last, color: 'var(--primary)' }, { label: t('analytics.kpi_momentum'), value: momentum+'%', color: momentum>0? 'var(--good)': 'var(--bad)' } ];
+		kpis.forEach(k=>{ const el = document.createElement('div'); el.className='kpi-card'; el.innerHTML = `<div class="kpi-value" style="color:${k.color}">${k.value}</div><div class="kpi-label">${k.label}</div>`; kpiContainer.appendChild(el); });
+
+		// Main chart
+		try {
+			const ctx = document.getElementById('analyticsMainChart').getContext('2d');
+			if (window._analytics_main) window._analytics_main.destroy();
+			const labels = product.history.map((_,i)=>{ const d = new Date(); d.setDate(d.getDate() - (product.history.length - 1 - i)); return d.toISOString().slice(0,10); });
+			const preds = predictTrend({ history: product.history }, 14);
+			const predLabels = preds.map(p=>p.date); const predValues = preds.map(p=>p.value);
+			const combinedLabels = labels.concat(predLabels);
+			const actualData = product.history.concat(new Array(preds.length).fill(null));
+			const predData = new Array(product.history.length).fill(null).concat(predValues);
+			window._analytics_main = new Chart(ctx, { type: 'line', data: { labels: combinedLabels, datasets: [ { label: t('analytics.actual'), data: actualData, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--primary'), backgroundColor: 'rgba(15,98,254,0.06)', fill:true, tension:0.25 }, { label: t('analytics.prediction'), data: predData, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--warn'), borderDash:[6,6], tension:0.25 } ] }, options: { responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{tooltip:{enabled:true}} } });
+		} catch(e){ console.warn(e); }
+
+		// Channels small chart
+		try {
+			const cctx = document.getElementById('analyticsChannelsChart').getContext('2d'); if (window._analytics_channels) window._analytics_channels.destroy(); const totals = { organic: Math.round(series.slice(-7).reduce((s,v)=>s+v,0)*0.6), paid: Math.round(series.slice(-7).reduce((s,v)=>s+v,0)*0.3), referral: Math.round(series.slice(-7).reduce((s,v)=>s+v,0)*0.1) }; window._analytics_channels = new Chart(cctx,{ type:'bar', data:{ labels:[t('ui.products') || 'Organic','Paid','Referral'], datasets:[{ label:'Volume', data:[totals.organic, totals.paid, totals.referral], backgroundColor:['var(--primary)','var(--good)','var(--warn)'] }] }, options:{ plugins:{legend:{display:false}}, responsive:true, maintainAspectRatio:false } });
+		} catch(e){ console.warn(e); }
+
+		// Predictor panel
+		const panel = document.getElementById('predictorPanelContainer'); panel.innerHTML=''; const predictorResult = computePredictor(product); renderPredictorCard(panel, product, predictorResult);
+	}
+
+	// Demo dataset (10 realistic products, IT/EU)
+	const PRODUCTS = [
+		{ id:1, keyword:'xiaomi redmi note 12', category:'Elettronica', region:'IT', price:199.99, currency:'EUR', rating:4.5, reviewsCount:2400, image:'📱', links:{amazon:'',aliexpress:'',ebay:''}, history:[58,61,64,68,72,75,78,82,86,84,83,87], microHistory:[82,83,84,85,86,88,90,89,88,87,86,85,84,83] },
+		{ id:2, keyword:'sony wh-1000xm5', category:'Audio', region:'IT', price:399.00, currency:'EUR', rating:4.8, reviewsCount:5100, image:'🎧', links:{amazon:'',aliexpress:'',ebay:''}, history:[45,48,52,55,59,62,66,70,73,76,80,88], microHistory:[80,81,83,84,86,87,88,87,86,85,84,83,82,80] },
+		{ id:3, keyword:'apple watch series 9', category:'Wearable', region:'IT', price:449.00, currency:'EUR', rating:4.7, reviewsCount:7600, image:'⌚', links:{amazon:'',aliexpress:'',ebay:''}, history:[55,58,60,63,66,70,74,78,82,86,90,95], microHistory:[90,91,92,93,94,95,96,95,94,93,92,91,90,89] },
+		{ id:4, keyword:'asus rog strix g16', category:'Computer', region:'IT', price:1499.00, currency:'EUR', rating:4.6, reviewsCount:820, image:'💻', links:{amazon:'',aliexpress:'',ebay:''}, history:[38,40,42,45,48,52,56,60,63,66,70,82], microHistory:[72,73,75,77,78,80,81,80,79,78,76,75,73,71] },
+		{ id:5, keyword:'dji mini 4 pro', category:'Drone', region:'EU', price:859.00, currency:'EUR', rating:4.9, reviewsCount:2100, image:'🚁', links:{amazon:'',aliexpress:'',ebay:''}, history:[50,52,55,58,61,64,68,71,74,78,82,91], microHistory:[82,83,85,86,88,90,92,91,90,88,87,85,84,82] },
+		{ id:6, keyword:'fitbit charge 6', category:'Fitness', region:'IT', price:179.00, currency:'EUR', rating:4.3, reviewsCount:1800, image:'🏃', links:{amazon:'',aliexpress:'',ebay:''}, history:[60,62,64,66,68,70,73,76,79,82,85,86], microHistory:[86,87,88,89,90,91,92,91,90,89,88,87,86,85] },
+		{ id:7, keyword:'irobot roomba i8', category:'Casa', region:'IT', price:699.00, currency:'EUR', rating:4.6, reviewsCount:3400, image:'🤖', links:{amazon:'',aliexpress:'',ebay:''}, history:[52,54,56,59,62,65,68,71,74,77,80,85], microHistory:[85,86,87,88,89,90,91,90,89,88,87,86,85,84] },
+		{ id:8, keyword:'delonghi eletta', category:'Cucina', region:'IT', price:349.00, currency:'EUR', rating:4.5, reviewsCount:1600, image:'☕', links:{amazon:'',aliexpress:'',ebay:''}, history:[62,64,66,68,70,73,75,78,81,84,87,83], microHistory:[83,84,85,86,87,88,89,88,87,86,85,84,83,82] },
+		{ id:9, keyword:'anker power bank 20k', category:'Accessori', region:'EU', price:59.90, currency:'EUR', rating:4.4, reviewsCount:4200, image:'🔋', links:{amazon:'',aliexpress:'',ebay:''}, history:[48,50,52,54,56,58,61,64,67,70,72,75], microHistory:[72,73,74,75,76,77,78,77,76,75,74,73,72,71] },
+		{ id:10, keyword:'mechanical keyboard 75%', category:'Accessori', region:'EU', price:89.00, currency:'EUR', rating:4.2, reviewsCount:950, image:'⌨️', links:{amazon:'',aliexpress:'',ebay:''}, history:[42,44,46,48,50,53,56,58,60,63,65,68], microHistory:[65,66,67,68,69,70,71,70,69,68,67,66,65,64] }
+	];
+
+	const TRENDS = [
+		{ keyword:'air fryer compact', category:'Cucina', region:'IT', history:[40,42,45,47,49,52,55,58,61,64,67,70], microHistory:[67,68,69,70,71,72,73,72,71,70,69,68,67,66] },
+		{ keyword:'neck massager', category:'Salute', region:'EU', history:[35,37,40,42,45,48,52,55,58,60,62,66], microHistory:[62,63,64,65,66,67,68,67,66,65,64,63,62,61] },
+		{ keyword:'bike phone mount', category:'Accessori', region:'IT', history:[30,32,34,36,38,40,45,50,55,60,65,60], microHistory:[60,61,62,63,64,65,66,65,64,63,62,61,60,59] }
+	];
+
+	// Theme management
+	function bootstrapTheme() {
+		const saved = store.get('viralloai:theme', null);
+		const root = document.documentElement;
+		let theme = saved || 'dark';
+		if (!saved) { const h = new Date().getHours(); theme = (h >= 19 || h < 7) ? 'dark' : 'light'; }
+		root.setAttribute('data-theme', theme);
+		document.getElementById('themeToggle').textContent = theme === 'dark' ? '🌙' : '☀️';
+	}
+	function toggleTheme() {
+		const root = document.documentElement;
+		const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+		root.setAttribute('data-theme', next);
+		store.set('viralloai:theme', next);
+		document.getElementById('themeToggle').textContent = next === 'dark' ? '🌙' : '☀️';
+	}
+
+	// Toast notifications
+	function showToast(msg, cls = '') {
+		const t = document.getElementById('toast');
+		t.className = 'toast ' + cls;
+		t.textContent = msg;
+		requestAnimationFrame(() => {
+			t.classList.add('show');
+			setTimeout(() => t.classList.remove('show'), 3000);
+		});
+	}
+
+	// Metrics & Decision Engine
+	function computeMetrics(p) {
+		const m16 = avg(p.history.slice(0, 6));
+		const mL3 = avg(p.history.slice(-3));
+		const momentumPct = ((mL3 - Math.max(m16, 1)) / Math.max(m16, 1)) * 100;
+		const volatility = stdev(p.history) / Math.max(avg(p.history), 1);
+		const ratingScore = clamp(p.rating / 5 * 100, 0, 100);
+		const reviewsScore = clamp(Math.min(p.reviewsCount, 8000) / 8000 * 100, 0, 100);
+		const momentumScore = clamp((momentumPct + 20) / 40 * 100, 0, 100);
+		const priceSweet = (p.price >= 20 && p.price <= 120) ? 100 : 70;
+		const score = Math.round(0.35 * ratingScore + 0.25 * reviewsScore + 0.30 * momentumScore + 0.10 * priceSweet);
+		return { momentumPct, volatility, score };
+	}
+
+	function unitEconomics(params) {
+		const { buyCost, sellPrice, shipping, returnRatePct, cpc, ctrPct, cvrPct } = params;
+		const unitMargin = sellPrice - (buyCost + shipping + (returnRatePct / 100) * sellPrice);
+		const clicksPerImpr = (ctrPct / 100);
+		const convPerClick = (cvrPct / 100);
+		const cpa = cpc / Math.max(clicksPerImpr * convPerClick, 0.0001);
+		const roas = sellPrice / Math.max(cpa, 0.01);
+		const be_roas = sellPrice / Math.max(unitMargin, 0.01);
+		return { unitMargin, cpa, roas, be_roas };
+	}
+
+	function computeOpportunityScore(m) {
+		const s = clamp(m.score, 0, 100);
+		const mom = clamp((m.momentumPct + 20) / 40 * 100, 0, 100);
+		const volInv = clamp((1 - clamp(m.volatility, 0, 1)) * 100, 0, 100);
+		return Math.round(0.40 * s + 0.30 * mom + 0.15 * volInv + 0.10 * 100 + 0.05 * 100);
+	}
+
+	function recommend(product, econDefaults) {
+		const m = computeMetrics(product);
+		const opp = computeOpportunityScore(m);
+		const econ = unitEconomics(econDefaults);
+		const micro = (() => {
+			const a = product.microHistory;
+			const r = avg(a.slice(-7));
+			const p = avg(a.slice(-14, -7));
+			return ((r - p) / Math.max(p, 1)) * 100;
+		})();
+		const S = SETTINGS.alert;
+		let verdict = 'TESTARE';
+		let conf = 'Media';
+		const pass = [];
+		const fail = [];
+		
+		if (m.momentumPct >= 12) pass.push(`Momentum 12m: +${m.momentumPct.toFixed(1)}%`);
+		else fail.push(`Momentum basso: ${m.momentumPct.toFixed(1)}%`);
+		
+		if (micro >= 8) pass.push(`Micro 14g: +${micro.toFixed(1)}%`);
+		else if (micro < 0) fail.push(`Micro negativo: ${micro.toFixed(1)}%`);
+		
+		if (m.volatility <= 0.35) pass.push(`Volatilità ok: ${(m.volatility * 100).toFixed(0)}%`);
+		else if (m.volatility > 0.6) fail.push(`Volatilità alta: ${(m.volatility * 100).toFixed(0)}%`);
+		
+		if (opp >= 78) pass.push(`OppScore: ${opp}`);
+		else if (opp < 60) fail.push(`OppScore basso: ${opp}`);
+		
+		if (econ.unitMargin >= 8) pass.push(`Margine: ${fmt.format(econ.unitMargin)}`);
+		else if (econ.unitMargin < 5) fail.push(`Margine basso: ${fmt.format(econ.unitMargin)}`);
+		
+		if (econ.roas >= 1.6) pass.push(`ROAS: ${econ.roas.toFixed(2)}`);
+		else if (econ.roas < 1.2) fail.push(`ROAS basso: ${econ.roas.toFixed(2)}`);
+		
+		if (econ.be_roas <= 1.6) pass.push(`BE-ROAS: ${econ.be_roas.toFixed(2)}`);
+		else fail.push(`BE-ROAS alto: ${econ.be_roas.toFixed(2)}`);
+		
+		if (product.rating >= 4.2 || product.reviewsCount <= 1500) pass.push(`Qualità mercato OK`);
+		else fail.push(`Rating/reviews critici`);
+
+		if (fail.length === 0 && pass.length >= 5) { verdict = 'CONVIENE'; conf = 'Alta'; }
+		if (fail.length >= 2) { verdict = 'NON CONVIENE'; conf = 'Alta'; }
+		
+		return { verdict, confidence: conf, reasons: pass, watchouts: fail, metrics: { ...m, microPct: micro, oppScore: opp, ...econ } };
+	}
+
+	// Charts fallback (native canvas)
+	function tryInitChartJS() { try { return !!window.Chart; } catch { return false; } }
+	function drawLineChart(ctx, points, color = '#93C5FD', lw = 2) {
+		if (!points || points.length < 2) return;
+		const w = ctx.canvas.width, h = ctx.canvas.height;
+		ctx.clearRect(0, 0, w, h);
+		const min = Math.min(...points), max = Math.max(...points);
+		const r = Math.max(max - min, 1);
+		const px = (i) => (i / (points.length - 1)) * (w - 16) + 8;
+		const py = (v) => h - 8 - ((v - min) / r) * (h - 16);
+		ctx.lineWidth = lw;
+		ctx.strokeStyle = color;
+		ctx.lineJoin = 'round';
+		ctx.lineCap = 'round';
+		ctx.beginPath();
+		points.forEach((v, i) => {
+			const x = px(i), y = py(v);
+			if (i === 0) ctx.moveTo(x, y);
+			else ctx.lineTo(x, y);
+		});
+		ctx.stroke();
+		const x = px(points.length - 1), y = py(points[points.length - 1]);
+		ctx.fillStyle = color;
+		ctx.beginPath();
+		ctx.arc(x, y, 3, 0, Math.PI * 2);
+		ctx.fill();
+	}
+
+	function drawProductChart(canvas, history, micro) {
+		const ctx = canvas.getContext('2d');
+		const cs = getComputedStyle(document.documentElement);
+		drawLineChart(ctx, history, cs.getPropertyValue('--primary') || '#93C5FD', 2);
+		ctx.globalAlpha = 0.9;
+		drawLineChart(ctx, (micro || []).slice(-7), cs.getPropertyValue('--accent') || '#22D3EE', 1.5);
+		ctx.globalAlpha = 1;
+	}
+
+	// Navigation & Routing
+	const sections = ['overview', 'portfolio', 'decision', 'analytics', 'trends', 'ai-studio', 'settings', 'upgrade'];
+	
+	function getSectionTitle(section) {
+		return t(`nav.${section.replace('-', '_')}`);
+	}
+	
+	function getSectionSubtitle(section) {
+		const subtitles = {
+			overview: 'Panoramica completa del portfolio e performance',
+			portfolio: 'Catalogo prodotti con metriche avanzate',
+			decision: 'Valutazione intelligente della vendibilità',
+			analytics: 'Analisi funnel e sensitivity',
+			trends: 'Keywords emergenti e sourcing',
+			'ai-studio': 'Generazione copy e prompt',
+			settings: 'Configurazione sistema e API',
+			upgrade: 'Scegli il piano perfetto per le tue esigenze'
+		};
+		return subtitles[section] || '';
+	}
+
+	function routeTo(id) {
+		sections.forEach(s => {
+			const el = document.getElementById(s);
+			if (el) el.style.display = (s === id) ? '' : 'none';
+		});
+		
+		document.querySelectorAll('.nav-item').forEach(a => {
+			a.classList.toggle('active', a.dataset.section === id);
+		});
+		
+		const idx = sections.indexOf(id);
+		if (idx >= 0) {
+			const title = getSectionTitle(id);
+			const subtitle = getSectionSubtitle(id);
+			document.getElementById('contentTitle').textContent = title;
+			document.getElementById('contentSubtitle').textContent = subtitle;
+			document.getElementById('breadcrumb').textContent = title;
+		}
+		
+		// Load section-specific content
+		if (id === 'overview') renderOverview();
+		if (id === 'portfolio') renderPortfolio();
+		if (id === 'decision') renderDecisionCenter();
+		if (id === 'analytics') renderAnalytics();
+		if (id === 'trends') renderTrends();
+		if (id === 'ai-studio') initAIStudio();
+		if (id === 'settings') loadSettingsUI();
+		if (id === 'upgrade') renderUpgrade();
+	}
+
+	// Rendering functions
+	function renderOverview() {
+		updateKPIs();
+		renderHeatmap();
+		renderTopProducts();
+	}
+
+
+	// Backend API helpers
+	const BACKEND_URL = store.get('viralloai:backend_url', 'http://localhost:4000');
+
+	function currentBackendBase() {
+		// Preference: explicit SETTINGS.backendUrl -> settings input -> stored BACKEND_URL
+		return SETTINGS.backendUrl || (document.getElementById('backendUrlInput') && document.getElementById('backendUrlInput').value) || BACKEND_URL;
+	}
+
+	async function fetchBackend(path, options = {}) {
+		const base = currentBackendBase();
+		const url = (path.startsWith('http') ? path : base.replace(/\/$/, '') + path);
+		const token = session.get('viralloai:token', null);
+		const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+		if (token) headers['Authorization'] = 'Bearer ' + token;
+		try {
+			const res = await fetch(url, Object.assign({ method: options.method || 'GET', headers }, options.body ? { body: JSON.stringify(options.body) } : {}));
+			if (!res.ok) {
+				try { const err = await res.json(); return Object.assign({ ok: false }, err); } catch { return { ok: false, status: res.status }; }
+			}
+			try { return await res.json(); } catch (e) { return { ok: true }; }
+		} catch (e) {
+			console.warn('fetchBackend network error', e);
+			return { ok: false, error: e.message };
+		}
+	}
+
+	function openBackendLogin() { showModal('backendLoginModal'); }
+
+	async function performBackendLogin() {
+		const user = document.getElementById('backendUser').value || 'admin';
+		const pass = document.getElementById('backendPass').value || 'admin';
+		const base = document.getElementById('backendUrlInput')?.value || currentBackendBase();
+		try {
+			// Use absolute URL to avoid stale base constant
+			const r = await fetchBackend(base.replace(/\/$/, '') + '/auth/token', { method: 'POST', body: { user, pass } });
+			if (r && r.token) {
+				session.set('viralloai:token', r.token);
+				// Persist chosen backend url into SETTINGS
+				SETTINGS.backendUrl = base;
+				store.set('viralloai:settings', SETTINGS);
+				// Update UI
+				closeModal('backendLoginModal');
+				showToast('Connesso al backend', 'toast-success');
+				document.getElementById('backendStatus').innerText = 'connesso';
+				updateKPIs();
+				return;
+			}
+			showToast('Credenziali non valide', 'toast-warning');
+			document.getElementById('backendStatus').innerText = 'disconnesso';
+		} catch (e) { console.error(e); showToast('Errore nella connessione', 'toast-warning'); document.getElementById('backendStatus').innerText = 'disconnesso'; }
+	}
+
+	function updateKPIs() {
+		// Try to fetch KPIs from backend if authenticated and online mode
+		const isOnline = SETTINGS.mode === 'online';
+		const token = session.get('viralloai:token', null);
+		if (isOnline && token) {
+			fetchBackend('/kpi/overview')
+				.then(resp => {
+					if (resp && resp.ok && resp.data) {
+						const s = resp.data;
+						document.getElementById('kpiProducts').textContent = s.products || PRODUCTS.length;
+						document.getElementById('kpiWinRate').textContent = (Math.round((s.products && s.products>0) ? ((s.topProducts||[]).length / s.products * 100) : 0)) + '%';
+						document.getElementById('kpiROAS').textContent = (s.aov || '1.8');
+						document.getElementById('kpiMargin').textContent = fmt.format(((s.aov && parseFloat(s.aov)) || avg(PRODUCTS.map(p=>p.price)) * 0.3));
+						document.getElementById('kpiMomentum').textContent = Math.round(avg(PRODUCTS.map(p=>computeMetrics(p).momentumPct)) + '%');
+						// Update system status
+						document.getElementById('systemProducts').textContent = s.products || PRODUCTS.length;
+						document.getElementById('systemTrends').textContent = (s.topProducts || []).length || TRENDS.length;
+						document.getElementById('favoritesCount').textContent = store.get('viralloai:favorites', []).length + ' prodotti salvati';
+					} else {
+						// fallback to local KPIs
+						renderLocalKPIs();
+					}
+				})
+				.catch(err => { console.warn('KPI fetch failed', err); renderLocalKPIs(); });
+			return;
+		}
+		// Local fallback
+		renderLocalKPIs();
+	}
+
+	function renderLocalKPIs() {
+		const products = PRODUCTS.length;
+		const trending = PRODUCTS.filter(p => computeMetrics(p).momentumPct >= SETTINGS.alert.momentumMinPct).length;
+		const avgPrice = avg(PRODUCTS.map(p => p.price));
+		const avgMomentum = avg(PRODUCTS.map(p => computeMetrics(p).momentumPct));
+		const favorites = store.get('viralloai:favorites', []).length;
+		document.getElementById('kpiProducts').textContent = products;
+		document.getElementById('kpiWinRate').textContent = Math.round((trending / products) * 100) + '%';
+		document.getElementById('kpiROAS').textContent = '1.8';
+		document.getElementById('kpiMargin').textContent = fmt.format(avgPrice * 0.3);
+		document.getElementById('kpiMomentum').textContent = Math.round(avgMomentum) + '%';
+		// Update system status
+		document.getElementById('systemProducts').textContent = products;
+		document.getElementById('systemTrends').textContent = TRENDS.length;
+		document.getElementById('favoritesCount').textContent = favorites + ' prodotti salvati';
+	}
+
+	function renderHeatmap() {
+		const canvas = document.getElementById('heatmapChart');
+		const ctx = canvas.getContext('2d');
+		const categories = [...new Set(PRODUCTS.map(p => p.category))];
+		const data = categories.map(cat => {
+			const catProducts = PRODUCTS.filter(p => p.category === cat);
+			return avg(catProducts.map(p => computeMetrics(p).momentumPct));
+		});
+		drawLineChart(ctx, data, getComputedStyle(document.documentElement).getPropertyValue('--primary') || '#93C5FD', 2);
+	}
+
+	function renderTopProducts() {
+		const topProducts = PRODUCTS.map(p => ({ ...p, metrics: computeMetrics(p) }))
+			.sort((a, b) => b.metrics.score - a.metrics.score)
+			.slice(0, 5);
+		
+		const grid = document.getElementById('topProductsGrid');
+		grid.innerHTML = '';
+		
+		topProducts.forEach(p => {
+			const card = document.createElement('div');
+			card.className = 'kpi-card';
+			card.style.cursor = 'pointer';
+			card.onclick = () => selectProductForDecision(p);
+			
+			card.innerHTML = `
+				<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+					<div style="font-size: 24px;">${p.image}</div>
+					<div>
+						<div style="font-weight: 600; margin-bottom: 4px;">${p.keyword}</div>
+						<div style="color: var(--muted); font-size: 13px;">${p.category} • ${p.region}</div>
+					</div>
+				</div>
+				<div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+					<div style="color: var(--good); font-weight: 600;">${fmt.format(p.price)}</div>
+					<div style="font-size: 12px;">⭐ ${p.rating.toFixed(1)} (${p.reviewsCount})</div>
+				</div>
+				<div style="display: flex; justify-content: space-between; align-items: center;">
+					<div style="font-size: 12px; color: var(--muted);">Score: ${p.metrics.score}</div>
+					<div style="font-size: 12px; color: ${p.metrics.momentumPct >= 12 ? 'var(--good)' : 'var(--muted)'};">Momentum: ${p.metrics.momentumPct.toFixed(1)}%</div>
+				</div>
+			`;
+				// If ecommerce enabled, add Buy button
+				if (SETTINGS.ecommerce && SETTINGS.ecommerce.enabled) {
+					const plat = SETTINGS.ecommerce.platform || 'none';
+					let url = '#';
+					const q = encodeURIComponent(p.keyword + ' ' + (p.brand||''));
+					const aff = SETTINGS.ecommerce.affiliate ? ('?tag=' + encodeURIComponent(SETTINGS.ecommerce.affiliate)) : '';
+					switch (plat) {
+						case 'amazon': url = `https://www.amazon.it/s?k=${q}${aff}`; break;
+						case 'aliexpress': url = `https://www.aliexpress.com/wholesale?SearchText=${q}${aff}`; break;
+						case 'ebay': url = `https://www.ebay.it/sch/i.html?_nkw=${q}${aff}`; break;
+						default: url = `https://www.google.com/search?q=${q}`;
+					}
+					const buyBtn = document.createElement('a'); buyBtn.className='btn btn-primary'; buyBtn.href = url; buyBtn.target='_blank'; buyBtn.style.marginTop='10px'; buyBtn.style.display='inline-block'; buyBtn.textContent = 'Compra';
+					card.querySelector('.kpi-card')?.appendChild(buyBtn); // try append into card
+					// fallback append
+					if (!card.querySelector('.kpi-card')) card.appendChild(buyBtn);
+				}
+				
+			grid.appendChild(card);
+			
+			// Add Trend Predictor
+			const predictorResult = computePredictor(p);
+			renderPredictorCard(card, p, predictorResult);
+		});
+	}
+
+	function renderPortfolio() {
+		const tbody = document.getElementById('portfolioTableBody');
+		tbody.innerHTML = '';
+		
+		PRODUCTS.forEach(p => {
+			const m = computeMetrics(p);
+			const micro = (() => {
+				const a = p.microHistory;
+				const r = avg(a.slice(-7));
+				const pr = avg(a.slice(-14, -7));
+				return ((r - pr) / Math.max(pr, 1)) * 100;
+			})();
+			
+			const defaults = { buyCost: p.price * 0.55, sellPrice: p.price, shipping: 6, returnRatePct: 6, cpc: 0.5, ctrPct: 1.5, cvrPct: 2.2 };
+			const r = recommend(p, defaults);
+			const predictorResult = computePredictor(p);
+			
+			const row = document.createElement('tr');
+			row.onclick = () => selectProductForDecision(p);
+			row.innerHTML = `
+				<td class="product-name">${p.keyword}</td>
+				<td class="product-price">${fmt.format(p.price)}</td>
+				<td class="product-rating">⭐ ${p.rating.toFixed(1)}</td>
+				<td>${p.reviewsCount.toLocaleString()}</td>
+				<td class="product-momentum ${m.momentumPct >= 0 ? 'positive' : 'negative'}">${m.momentumPct.toFixed(1)}%</td>
+				<td class="product-momentum ${micro >= 0 ? 'positive' : 'negative'}">${micro.toFixed(1)}%</td>
+				<td>${(m.volatility * 100).toFixed(0)}%</td>
+				<td>${r.metrics.oppScore}</td>
+				<td><span class="product-verdict ${r.verdict === 'CONVIENE' ? 'verdict-good' : (r.verdict === 'NON CONVIENE' ? 'verdict-bad' : 'verdict-warn')}">${r.verdict}</span></td>
+				<td>
+					<div class="predictor-badge ${predictorResult.advice.toLowerCase()}" 
+						 title="${t(predictorResult.reasonKey)}">
+						${predictorResult.prob}% ${t(`cards.predictor_badge_${predictorResult.advice.toLowerCase()}`)}
+					</div>
+					${(SETTINGS.ecommerce && SETTINGS.ecommerce.enabled) ? (() => {
+						const plat = SETTINGS.ecommerce.platform || 'none';
+						const q = encodeURIComponent(p.keyword + ' ' + (p.brand||''));
+						const aff = SETTINGS.ecommerce.affiliate ? ('?tag=' + encodeURIComponent(SETTINGS.ecommerce.affiliate)) : '';
+						let url = '#';
+						switch (plat) {
+							case 'amazon': url = `https://www.amazon.it/s?k=${q}${aff}`; break;
+							case 'aliexpress': url = `https://www.aliexpress.com/wholesale?SearchText=${q}${aff}`; break;
+							case 'ebay': url = `https://www.ebay.it/sch/i.html?_nkw=${q}${aff}`; break;
+							default: url = `https://www.google.com/search?q=${q}`;
+						}
+						return `<div style="margin-top:8px;"><a class="btn btn-primary" href="${url}" target="_blank">Compra</a></div>`;
+					})() : ''}
+				</td>
+			`;
+			tbody.appendChild(row);
+		});
+	}
+
+	// Decision Center
+	let selectedProduct = null;
+
+	function selectProductForDecision(product) {
+		selectedProduct = product;
+		routeTo('decision');
+		renderDecisionCenter();
+	}
+
+	function renderDecisionCenter() {
+		if (!selectedProduct) {
+			document.getElementById('decisionVerdict').textContent = 'SELEZIONA PRODOTTO';
+			document.getElementById('decisionVerdict').className = 'decision-verdict verdict-testare';
+			document.getElementById('decisionConfidence').textContent = 'Seleziona un prodotto dal portfolio';
+			document.getElementById('decisionFactors').innerHTML = '<div style="text-align: center; color: var(--muted); padding: 40px;">Seleziona un prodotto per vedere l\'analisi</div>';
+			document.getElementById('positiveReasons').innerHTML = '';
+			document.getElementById('watchouts').innerHTML = '';
+			return;
+		}
+
+		const defaults = { buyCost: selectedProduct.price * 0.55, sellPrice: selectedProduct.price, shipping: 6, returnRatePct: 6, cpc: 0.5, ctrPct: 1.5, cvrPct: 2.2 };
+		const r = recommend(selectedProduct, defaults);
+		
+		// Update verdict
+		const verdictEl = document.getElementById('decisionVerdict');
+		verdictEl.textContent = r.verdict;
+		verdictEl.className = `decision-verdict ${r.verdict === 'CONVIENE' ? 'verdict-conviene' : (r.verdict === 'NON CONVIENE' ? 'verdict-non-conviene' : 'verdict-testare')}`;
+		
+		document.getElementById('decisionConfidence').textContent = `Confidenza: ${r.confidence}`;
+		
+		// Render factors
+		const factorsEl = document.getElementById('decisionFactors');
+		factorsEl.innerHTML = '';
+		
+		const factors = [
+			{ label: 'Momentum 12m', value: r.metrics.momentumPct, max: 40, color: r.metrics.momentumPct >= 12 ? 'var(--good)' : 'var(--bad)' },
+			{ label: 'Micro-trend 14g', value: r.metrics.microPct, max: 20, color: r.metrics.microPct >= 8 ? 'var(--good)' : 'var(--bad)' },
+			{ label: 'Volatilità', value: (1 - r.metrics.volatility) * 100, max: 100, color: r.metrics.volatility <= 0.35 ? 'var(--good)' : 'var(--bad)' },
+			{ label: 'OppScore', value: r.metrics.oppScore, max: 100, color: r.metrics.oppScore >= 78 ? 'var(--good)' : 'var(--bad)' },
+			{ label: 'Margine Unit.', value: (r.metrics.unitMargin / 20) * 100, max: 100, color: r.metrics.unitMargin >= 8 ? 'var(--good)' : 'var(--bad)' },
+			{ label: 'ROAS', value: (r.metrics.roas / 3) * 100, max: 100, color: r.metrics.roas >= 1.6 ? 'var(--good)' : 'var(--bad)' }
+		];
+		
+		factors.forEach(f => {
+			const factorEl = document.createElement('div');
+			factorEl.className = 'factor-bar';
+			factorEl.innerHTML = `
+				<div class="factor-label">${f.label}</div>
+				<div class="factor-progress">
+					<div class="factor-fill" style="width: ${Math.min(f.value, f.max)}%; background: ${f.color};"></div>
+				</div>
+				<div class="factor-value">${f.label.includes('Momentum') ? f.value.toFixed(1) + '%' : 
+					f.label.includes('Micro') ? f.value.toFixed(1) + '%' :
+					f.label.includes('Volatilità') ? (100 - f.value).toFixed(0) + '%' :
+					f.label.includes('OppScore') ? f.value :
+					f.label.includes('Margine') ? fmt.format(r.metrics.unitMargin) :
+					f.metrics.roas.toFixed(2)}</div>
+			`;
+			factorsEl.appendChild(factorEl);
+		});
+		
+		// Render reasons
+		const positiveEl = document.getElementById('positiveReasons');
+		positiveEl.innerHTML = r.reasons.map(reason => `<li>${reason}</li>`).join('');
+		
+		const watchoutsEl = document.getElementById('watchouts');
+		watchoutsEl.innerHTML = r.watchouts.length ? r.watchouts.map(w => `<li>${w}</li>`).join('') : '<li>Nessuno critico</li>';
+	}
+
+	// Event handlers
+	document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+	
+	// Language switcher
+	document.querySelectorAll('.lang-btn').forEach(btn => {
+		btn.addEventListener('click', async () => {
+			const lang = btn.getAttribute('data-lang');
+			currentLang = lang;
+			store.set('viralloai:lang', lang);
+			
+			// Update language switcher state
+			document.querySelectorAll('.lang-btn').forEach(b => {
+				b.setAttribute('aria-pressed', String(b === btn));
+				b.classList.toggle('active', b === btn);
+			});
+			
+			// Apply translations
+			applyTranslations();
+			
+			// Re-render current section
+			const currentSection = document.querySelector('.section.active')?.id || 'overview';
+			routeTo(currentSection);
+			
+			showToast(`Lingua cambiata in ${lang === 'it' ? 'Italiano' : lang === 'en' ? 'English' : 'Español'}`, 'toast-success');
+		});
+	});
+	
+	document.querySelectorAll('.nav-item').forEach(a => {
+		a.addEventListener('click', e => {
+			e.preventDefault();
+			routeTo(a.dataset.section);
+			history.replaceState(null, '', `#${a.dataset.section}`);
+		});
+	});
+
+	// ===== PWA & SECURITY INITIALIZATION =====
+	
+	// Initialize PWA
+	async function initializePWA() {
+		if ('serviceWorker' in navigator) {
+			try {
+				const registration = await navigator.serviceWorker.register('./viralloai_sw.js');
+				console.log('[PWA] Service Worker registered:', registration);
+				
+				// Check for updates
+				registration.addEventListener('updatefound', () => {
+					const newWorker = registration.installing;
+					newWorker.addEventListener('statechange', () => {
+						if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+							showToast('Nuovo aggiornamento disponibile', 'toast-success');
+						}
+					});
+				});
+			} catch (error) {
+				console.error('[PWA] Service Worker registration failed:', error);
+			}
+		}
+		
+		// Request notification permission
+		if ('Notification' in window && Notification.permission === 'default') {
+			Notification.requestPermission();
+		}
+	}
+	
+	// Initialize security
+	async function initializeSecurity() {
+		try {
+			// Apply CSP
+			const nonce = window.ViralloAISecurity?.applyCSP();
+			
+			// Initialize enhanced crypto manager
+			if (window.ViralloAISecurity?.EnhancedCryptoManager) {
+				window.enhancedCryptoManager = new window.ViralloAISecurity.EnhancedCryptoManager();
+			}
+			
+			// Initialize enhanced security manager
+			if (window.ViralloAISecurity?.EnhancedSecurityManager) {
+				window.enhancedSecurity = new window.ViralloAISecurity.EnhancedSecurityManager();
+			}
+			
+			console.log('[SECURITY] Security initialized');
+		} catch (error) {
+			console.error('[SECURITY] Security initialization failed:', error);
+		}
+	}
+	
+	// Initialize
+	(async function init() {
+		bootstrapTheme();
+		
+		// Initialize security first
+		await initializeSecurity();
+		
+		// Initialize PWA
+		await initializePWA();
+		
+		// Initialize language: attempt to load external messages/*.json and merge into I18N
+		try {
+			const langs = ['it','en','es'];
+			await Promise.all(langs.map(async l => {
+				const path = `./messages/${l}.json`;
+				try {
+					const r = await fetch(path);
+					if (r.ok) {
+						const json = await r.json();
+						I18N[l] = Object.assign({}, I18N[l] || {}, json);
+					}
+				} catch (e) { /* ignore */ }
+			}));
+		} catch (e) { console.warn('i18n load failed', e); }
+		// Apply saved language
+		currentLang = store.get('viralloai:lang', 'it');
+		applyTranslations();
+		
+		routeTo(location.hash.replace('#', '') || 'overview');
+		// initialize backend URL input and status
+		try { if (document.getElementById('backendUrlInput')) document.getElementById('backendUrlInput').value = SETTINGS.backendUrl || BACKEND_URL; if (document.getElementById('backendStatus')) document.getElementById('backendStatus').innerText = session.get('viralloai:token', null) ? 'connesso' : 'disconnesso'; } catch(e){}
+		if (!location.hash) history.replaceState(null, '', '#overview');
+		updatePlanGating(); // Initialize plan gating
+
+		// Initialize analytics UI if available (wires selector, KPIs and charts)
+		if (typeof initAnalyticsUI === 'function') initAnalyticsUI();
+		
+		// Check for tampering
+		if (window.enhancedSecurity?.checkForTampering()) {
+			showToast('Attenzione: parametri modificati', 'toast-warning');
+		}
+		
+		showToast('ViralloAI Enterprise caricato', 'toast-success');
+	})();
+
+	// Analytics rendering - Chart.js powered: main trend + forecast + small bar chart
+	function renderAnalytics() {
+		// pick a sample product for the analytics demo (first product)
+		const product = PRODUCTS[0];
+
+		// Build time series (last 30 days)
+		const labels = product.historyDates || product.history.map((_, i) => {
+			const d = new Date(); d.setDate(d.getDate() - (product.history.length - 1 - i));
+			return d.toISOString().slice(0,10);
+		});
+
+		const actual = product.history.map(v => ({x: labels.shift ? labels.shift() : null, y: v}));
+		// If shift consumed labels, rebuild labels
+		const timeLabels = product.history.map((_, i) => {
+			const d = new Date(); d.setDate(d.getDate() - (product.history.length - 1 - i));
+			return d.toISOString().slice(0,10);
+		});
+
+		const preds = predictTrend({history: product.history, dates: timeLabels}, 7);
+
+		// Ensure Chart.js available
+		if (!window.Chart) {
+			// fallback to existing canvas drawing
+			const pipelineCtx = document.getElementById('pipelineChart').getContext('2d');
+			const pipelineData = [100, 85, 65, 45, 25, 15];
+			drawLineChart(pipelineCtx, pipelineData, getComputedStyle(document.documentElement).getPropertyValue('--primary') || '#93C5FD', 3);
+			return;
+		}
+
+		// Main trend + forecast chart
+		try {
+			const mainCtx = document.getElementById('trendAnalysisChart').getContext('2d');
+			// destroy existing chart if present
+			if (window._virallo_main_chart) window._virallo_main_chart.destroy();
+
+			const labelsCombined = product.history.map((_,i)=> timeLabels[i]).concat(preds.map(p=>p.date));
+			const actualData = product.history.map(v=>v);
+			const predData = new Array(product.history.length - 1).fill(null).concat(preds.map(p=>p.value));
+
+			window._virallo_main_chart = new Chart(mainCtx, {
+				type: 'line',
+				data: {
+					labels: labelsCombined,
+					datasets: [
+						{ label: t('analytics.actual'), data: actualData.concat(new Array(preds.length).fill(null)), borderColor: getComputedStyle(document.documentElement).getPropertyValue('--primary') || '#93C5FD', backgroundColor: 'rgba(15,98,254,0.06)', tension: 0.25, fill: true, pointRadius: 2 },
+						{ label: t('analytics.prediction'), data: predData, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--warn') || '#F59E0B', borderDash: [6,6], tension: 0.25, pointRadius: 2 }
+					]
+				},
+				options: {
+					responsive: true,
+					maintainAspectRatio: false,
+					interaction: { mode: 'index', intersect: false },
+					plugins: { tooltip: { enabled: true } },
+					scales: { x: { display: true, grid: { display: false } }, y: { beginAtZero: false } }
+				}
+			});
+		} catch (err) {
+			console.error('Chart render failed', err);
+		}
+
+		// Pipeline mini-chart (uses pipelineChart canvas)
+		try {
+			const pipelineCtx = document.getElementById('pipelineChart').getContext('2d');
+			if (window._virallo_pipeline_chart) window._virallo_pipeline_chart.destroy();
+			window._virallo_pipeline_chart = new Chart(pipelineCtx, { type: 'line', data: { labels: ['A','B','C','D','E','F'], datasets:[{ label:'Funnel', data:[100,85,65,45,25,15], borderColor: getComputedStyle(document.documentElement).getPropertyValue('--primary') || '#93C5FD', tension:0.3 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} } });
+		} catch (e) { console.warn(e); }
+
+		// Sensitivity chart as area
+		try {
+			const sensCtx = document.getElementById('sensitivityChart').getContext('2d');
+			if (window._virallo_sens_chart) window._virallo_sens_chart.destroy();
+			window._virallo_sens_chart = new Chart(sensCtx, { type:'line', data:{ labels:[1,2,3,4,5,6,7], datasets:[{ label:'ROAS', data:[0.5,0.8,1.2,1.6,2.0,2.5,3.0], borderColor: getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#22D3EE', backgroundColor:'rgba(34,211,238,0.06)', fill:true }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} } });
+		} catch (e) { console.warn(e); }
+
+		// Update KPIs to reflect sample product metrics
+		try {
+			const series = product.history;
+			const last = series[series.length - 1];
+			const prev = series[series.length - 2] || last;
+			const growthPct = ((last - prev) / Math.max(prev,1) * 100).toFixed(1);
+			document.getElementById('kpiProducts').textContent = PRODUCTS.length;
+			document.getElementById('kpiWinRate').textContent = Math.round(avg(PRODUCTS.map(p=>computeMetrics(p).score)) + '%');
+			document.getElementById('kpiROAS').textContent = '1.8';
+			document.getElementById('kpiMargin').textContent = fmt.format(product.price * 0.3);
+			document.getElementById('kpiMomentum').textContent = growthPct + '%';
+		} catch (e) { console.warn(e); }
+	}
+
+		function renderTrends() {
+			// Build radar dataset from demo PRODUCTS and TRENDS
+			const radarCanvas = document.getElementById('trendChart');
+			if (!radarCanvas) return;
+
+			// Prepare categories (top categories from PRODUCTS)
+			const cats = [...new Set(PRODUCTS.map(p=>p.category))].slice(0,6);
+
+			// Aggregate recent momentum per category
+			const catScores = cats.map(cat => {
+				const items = PRODUCTS.filter(p=>p.category===cat);
+				const score = avg(items.map(i=> computeMetrics(i).momentumPct || 0 ));
+				return Math.max(0, Math.round(score));
+			});
+
+			// Destroy previous chart if present
+			if (window._trendRadar) try { window._trendRadar.destroy(); } catch(e){}
+
+			if (window.Chart) {
+				window._trendRadar = new Chart(radarCanvas.getContext('2d'), {
+					type: 'radar',
+					data: {
+						labels: cats,
+						datasets: [
+							{ label: 'Momentum (categoria)', data: catScores, borderColor: getComputedStyle(document.documentElement).getPropertyValue('--primary'), backgroundColor: 'rgba(147,197,253,0.12)', fill: true, pointRadius: 3 }
+						]
+					},
+					options: {
+						responsive: true,
+						maintainAspectRatio: false,
+						scales: {
+							r: { angleLines: { color: 'rgba(255,255,255,0.03)' }, grid: { color: 'rgba(255,255,255,0.02)' }, beginAtZero: true, suggestedMax: 30 }
+						},
+						plugins: { legend: { display: false }, tooltip: { enabled: true } }
+					}
+				});
+			} else {
+				// fallback to line draw
+				const ctx = radarCanvas.getContext('2d');
+				drawLineChart(ctx, catScores, getComputedStyle(document.documentElement).getPropertyValue('--primary') || '#93C5FD', 2);
+			}
+
+			// Determine top rising products using microHistory momentum and predictor
+			const candidates = PRODUCTS.map(p => {
+				const micro = p.microHistory || [];
+				const recent = avg(micro.slice(-7));
+				const prev = avg(micro.slice(-14, -7)) || 1;
+				const rise = ((recent - prev) / Math.max(prev,1)) * 100;
+				const preds = predictTrend({ history: p.history, dates: p.history.map((_,i)=> new Date(Date.now() - (p.history.length-1-i)*24*3600*1000).toISOString().slice(0,10)) }, 7);
+				const forecast = preds.reduce((a,b)=>a+b.value,0)/Math.max(preds.length,1);
+				return { product: p, risePct: rise, recentSales: recent, forecastAvg: forecast };
+			}).sort((a,b)=> b.risePct - a.risePct);
+
+			// Render top 3 panel
+			const topPanel = document.getElementById('trendTopPanel');
+			if (topPanel) {
+				topPanel.innerHTML = candidates.slice(0,3).map(c => {
+					const p = c.product;
+					const arrow = c.risePct > 8 ? '↑' : (c.risePct < -2 ? '↓' : '→');
+					const color = c.risePct > 8 ? 'var(--good)' : (c.risePct < -2 ? 'var(--bad)' : 'var(--muted)');
+					return `
+						<div class="trend-top-item" onclick="viewProductInDecision(${p.id})" style="display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid rgba(255,255,255,0.02);">
+							<div style="font-size:22px">${p.image}</div>
+							<div style="flex:1">
+								<div style="font-weight:700">${p.keyword}</div>
+								<div style="font-size:13px;color:var(--muted)">${p.category} • ${p.region} • ${fmt.format(p.price)}</div>
+							</div>
+							<div style="text-align:right">
+								<div style="color:${color};font-weight:800">${arrow} ${c.risePct.toFixed(1)}%</div>
+								<div style="font-size:12px;color:var(--muted)">Vendite ultime: ${Math.round(c.recentSales)}</div>
+								<div style="font-size:12px;color:var(--muted)">Forecast: ${Math.round(c.forecastAvg)}</div>
+							</div>
+						</div>`;
+				}).join('');
+			}
+
+			// Small summary indicator
+			const lead = candidates[0];
+			const leadBadge = document.getElementById('trendLeading');
+			if (leadBadge) {
+				leadBadge.innerHTML = lead ? `${lead.product.image} <strong style="margin-left:8px">${lead.product.keyword}</strong> sta crescendo ${lead.risePct.toFixed(1)}%` : 'Nessun dato';
+			}
+		}
+
+		function viewProductInDecision(id) {
+			const p = PRODUCTS.find(x=>x.id==id);
+			if (!p) return;
+			selectedProduct = p;
+			routeTo('decision');
+			renderDecisionCenter();
+			showToast(`Aperto Decision Center per ${p.keyword}`, 'toast-success');
+		}
+
+	// AI Studio
+	function initAIStudio() {
+		const select = document.getElementById('copyProduct');
+		if (select.options.length <= 1) {
+			PRODUCTS.forEach(p => {
+				const option = document.createElement('option');
+				option.value = p.id;
+				option.textContent = p.keyword;
+				select.appendChild(option);
+			});
+		}
+	}
+
+	function generateCopy() {
+		const productId = document.getElementById('copyProduct').value;
+		const target = document.getElementById('copyTarget').value || 'smart worker';
+		const pain = document.getElementById('copyPain').value || 'tempi lunghi';
+		const tone = document.getElementById('copyTone').value;
+		
+		if (!productId) {
+			showToast('Seleziona un prodotto', 'toast-warning');
+			return;
+		}
+		
+		const product = PRODUCTS.find(p => p.id == productId);
+		const copy = genAIDA(product, { target, pain, tone });
+		
+	const pre = document.getElementById('copyOutputPre');
+	if (pre) pre.textContent = `Copy AIDA Generato\n\n${copy}`;
+	else document.getElementById('copyOutput').textContent = copy;
+	}
+
+	function generateAds() {
+		const productId = document.getElementById('copyProduct').value;
+		if (!productId) {
+			showToast('Seleziona un prodotto', 'toast-warning');
+			return;
+		}
+		
+		const product = PRODUCTS.find(p => p.id == productId);
+		const headlines = genHeadlines(product, { tone: 'autorevole_moderno' });
+		
+	const preA = document.getElementById('copyOutputPre');
+	const joined = `Headlines per Ads\n\n${headlines.map(h => `• ${h}`).join('\n')}`;
+	if (preA) preA.textContent = joined; else document.getElementById('copyOutput').textContent = joined;
+	}
+
+	function generateSlogans() {
+		const productId = document.getElementById('copyProduct').value;
+		if (!productId) {
+			showToast('Seleziona un prodotto', 'toast-warning');
+			return;
+		}
+		
+		const product = PRODUCTS.find(p => p.id == productId);
+		const slogans = [
+			`${product.keyword.toUpperCase()} - La scelta intelligente`,
+			`Scopri ${product.keyword} - Performance garantita`,
+			`${product.keyword} - Innovazione al tuo servizio`,
+			`La qualità di ${product.keyword} non ha prezzo`,
+			`${product.keyword} - Il futuro è qui`
+		];
+		
+		const preS = document.getElementById('copyOutputPre');
+		const slog = `Slogan Generati\n\n${slogans.map(s => `• ${s}`).join('\n')}`;
+		if (preS) preS.textContent = slog; else document.getElementById('copyOutput').textContent = slog;
+
+	}
+
+	// AI Studio helpers
+	function copyOutputToClipboard() {
+		const pre = document.getElementById('copyOutputPre');
+		const text = pre ? pre.textContent : document.getElementById('copyOutput').textContent;
+		navigator.clipboard.writeText(text || '').then(() => showToast('Copiato negli appunti', 'toast-success')).catch(()=>showToast('Errore nella copia','toast-warning'));
+	}
+
+	function exportCopyOutput() {
+		const pre = document.getElementById('copyOutputPre');
+		const text = pre ? pre.textContent : document.getElementById('copyOutput').textContent;
+		exportCopy('txt', text || '');
+	}
+
+	function clearCopyOutput() {
+		const pre = document.getElementById('copyOutputPre');
+		if (pre) pre.textContent = 'Seleziona un prodotto e genera copy';
+		else document.getElementById('copyOutput').textContent = 'Seleziona un prodotto e genera copy';
+	}
+
+	function exportTrendRadar() {
+		// Build top candidates and download as JSON
+		const candidates = PRODUCTS.map(p => {
+			const micro = p.microHistory || [];
+			const recent = avg(micro.slice(-7));
+			const prev = avg(micro.slice(-14, -7)) || 1;
+			const rise = ((recent - prev) / Math.max(prev,1)) * 100;
+			const preds = (typeof predictTrend === 'function') ? predictTrend({ history: p.history, dates: p.history.map((_,i)=> new Date(Date.now() - (p.history.length-1-i)*24*3600*1000).toISOString().slice(0,10)) }, 7) : [];
+			const forecast = preds.length ? (preds.reduce((a,b)=>a+b.value,0)/preds.length) : null;
+			return { id: p.id, keyword: p.keyword, category: p.category, region: p.region, price: p.price, risePct: rise, recentSales: recent, forecastAvg: forecast };
+		}).sort((a,b)=> b.risePct - a.risePct);
+		downloadFile(`trend_radar_${Date.now()}.json`, JSON.stringify(candidates.slice(0,10), null, 2), 'application/json');
+		showToast('Trend Radar esportato (demo)', 'toast-success');
+	}
+
+	function openAiPlayground() { showToast('Aperto Playground (demo)', 'toast-success'); }
+	function saveAiTemplate() { showToast('Template salvato (demo)', 'toast-success'); }
+
+	// Copy generation functions
+	function genAIDA(product, opts) {
+		const { target, pain, tone } = opts;
+		return `ATTENZIONE: ${target} che cercano ${product.keyword} di qualità premium.
+
+INTERESSE: Scopri come ${product.keyword} risolve il problema di ${pain} con tecnologia avanzata e design moderno.
+
+DESIDERIO: Con ${product.keyword} ottieni performance superiori, durata eccezionale e supporto professionale. Prezzo competitivo: ${fmt.format(product.price)}.
+
+AZIONE: Ordina ora e ricevi spedizione gratuita. Solo ${product.reviewsCount} recensioni positive confermano la qualità.`;
+	}
+
+	function genHeadlines(product, opts) {
+		return [
+			`${product.keyword} - La scelta dei professionisti`,
+			`Scopri perché ${product.reviewsCount} clienti scelgono ${product.keyword}`,
+			`${product.keyword}: Performance e qualità al prezzo giusto`,
+			`La soluzione definitiva: ${product.keyword}`,
+			`${product.keyword} - Innovazione che funziona`
+		];
+	}
+
+	// Settings
+	function loadSettingsUI() {
+		document.getElementById('modeSelect').value = SETTINGS.mode;
+		document.getElementById('apiTrends').value = SETTINGS.apiKeys.googleTrends;
+		document.getElementById('apiAmazon').value = SETTINGS.apiKeys.amazon;
+		document.getElementById('apiAli').value = SETTINGS.apiKeys.aliexpress;
+		document.getElementById('apiEbay').value = SETTINGS.apiKeys.ebay;
+		document.getElementById('scoreMin').value = SETTINGS.alert.scoreMin;
+		document.getElementById('momentumMin').value = SETTINGS.alert.momentumMinPct;
+		document.getElementById('targetROAS').value = SETTINGS.alert.targetROAS;
+		document.getElementById('minMargin').value = SETTINGS.alert.minMargin;
+		document.getElementById('predictorThreshold').value = SETTINGS.predictorThreshold;
+		// Load SKU rules if present
+		try {
+			if (SETTINGS.skuRules) {
+				document.getElementById('skuPatternInput').value = SETTINGS.skuRules.pattern || '';
+				document.getElementById('skuMinLen').value = SETTINGS.skuRules.min || '';
+				document.getElementById('skuMaxLen').value = SETTINGS.skuRules.max || '';
+			}
+		} catch (e) { /* ignore UI wiring errors */ }
+		// Load e-commerce settings
+		try {
+			document.getElementById('ecommerceToggle').checked = !!SETTINGS.ecommerce?.enabled;
+			document.getElementById('ecommercePlatform').value = SETTINGS.ecommerce?.platform || 'none';
+			document.getElementById('ecomAffiliateId').value = SETTINGS.ecommerce?.affiliate || '';
+		} catch (e) {}
+	}
+
+	function saveSettings() {
+		SETTINGS.mode = document.getElementById('modeSelect').value;
+		SETTINGS.apiKeys.googleTrends = document.getElementById('apiTrends').value;
+		SETTINGS.apiKeys.amazon = document.getElementById('apiAmazon').value;
+		SETTINGS.apiKeys.aliexpress = document.getElementById('apiAli').value;
+		SETTINGS.apiKeys.ebay = document.getElementById('apiEbay').value;
+		SETTINGS.alert.scoreMin = parseInt(document.getElementById('scoreMin').value || '75', 10);
+		SETTINGS.alert.momentumMinPct = parseInt(document.getElementById('momentumMin').value || '12', 10);
+		SETTINGS.alert.targetROAS = parseFloat(document.getElementById('targetROAS').value || '1.6');
+		SETTINGS.alert.minMargin = parseFloat(document.getElementById('minMargin').value || '8');
+		SETTINGS.predictorThreshold = parseInt(document.getElementById('predictorThreshold').value || '70', 10);
+
+		// Persist SKU rules from settings UI
+		try {
+			const pattern = (document.getElementById('skuPatternInput') && document.getElementById('skuPatternInput').value) || '';
+			const min = parseInt((document.getElementById('skuMinLen') && document.getElementById('skuMinLen').value) || '0', 10) || 0;
+			const max = parseInt((document.getElementById('skuMaxLen') && document.getElementById('skuMaxLen').value) || '0', 10) || 0;
+			SETTINGS.skuRules = { pattern: pattern || '^[A-Z0-9-_]{3,64}$', min: min || 3, max: max || 64 };
+		} catch (e) { /* ignore */ }
+
+		// Persist e-commerce settings
+		try {
+			SETTINGS.ecommerce = SETTINGS.ecommerce || {};
+			SETTINGS.ecommerce.enabled = !!document.getElementById('ecommerceToggle').checked;
+			SETTINGS.ecommerce.platform = document.getElementById('ecommercePlatform').value || 'none';
+			SETTINGS.ecommerce.affiliate = document.getElementById('ecomAffiliateId').value || '';
+		} catch (e) {}
+
+		store.set('viralloai:settings', SETTINGS);
+		showToast('Impostazioni salvate', 'toast-success');
+		
+		// Update UI
+		document.getElementById('liveDataToggle').textContent = SETTINGS.mode === 'online' ? '🌐 Online' : '🌐 Offline';
+		document.getElementById('systemMode').textContent = SETTINGS.mode === 'online' ? 'Online' : 'Offline';
+	}
+
+	function resetSkuRules() {
+		SETTINGS.skuRules = { pattern: '^[A-Z0-9-_]{3,64}$', min: 3, max: 64 };
+		// update UI inputs
+		try {
+			document.getElementById('skuPatternInput').value = SETTINGS.skuRules.pattern;
+			document.getElementById('skuMinLen').value = SETTINGS.skuRules.min;
+			document.getElementById('skuMaxLen').value = SETTINGS.skuRules.max;
+		} catch (e) {}
+		store.set('viralloai:settings', SETTINGS);
+		showToast('Regole SKU resettate ai valori predefiniti', 'toast-success');
+	}
+
+	// Modals
+	function openProfitSimulator() {
+		if (!selectedProduct) {
+			showToast('Seleziona prima un prodotto', 'toast-warning');
+			return;
+		}
+		
+		const defaults = { buyCost: selectedProduct.price * 0.55, sellPrice: selectedProduct.price, shipping: 6, returnRatePct: 6, cpc: 0.5, ctrPct: 1.5, cvrPct: 2.2 };
+		const econ = unitEconomics(defaults);
+		
+		document.getElementById('profitModalBody').innerHTML = `
+			<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+				<div>
+					<h4 style="margin-bottom: 12px;">Parametri Economici</h4>
+					<div style="background: var(--panel); padding: 16px; border-radius: 8px;">
+						<div style="margin-bottom: 8px;"><strong>Margine Unitario:</strong> ${fmt.format(econ.unitMargin)}</div>
+						<div style="margin-bottom: 8px;"><strong>CPA:</strong> ${fmt.format(econ.cpa)}</div>
+						<div style="margin-bottom: 8px;"><strong>ROAS:</strong> ${econ.roas.toFixed(2)}</div>
+						<div style="margin-bottom: 8px;"><strong>BE-ROAS:</strong> ${econ.be_roas.toFixed(2)}</div>
+					</div>
+				</div>
+				<div>
+					<h4 style="margin-bottom: 12px;">Simulazione</h4>
+					<div style="background: var(--panel); padding: 16px; border-radius: 8px;">
+						<div style="margin-bottom: 8px;"><strong>Profitto/Giorno (100 click):</strong> ${fmt.format(econ.unitMargin * 100 * 0.02)}</div>
+						<div style="margin-bottom: 8px;"><strong>ROI Mensile:</strong> ${((econ.roas - 1) * 100).toFixed(1)}%</div>
+						<div style="margin-bottom: 8px;"><strong>Break-even:</strong> ${econ.be_roas.toFixed(2)} ROAS</div>
+					</div>
+				</div>
+			</div>
+		`;
+		
+		showModal('profitModal');
+	}
+
+	function openSourcing() {
+		if (!selectedProduct) {
+			showToast('Seleziona prima un prodotto', 'toast-warning');
+			return;
+		}
+		
+		showToast('Sourcing panel in sviluppo', 'toast-warning');
+	}
+
+	function addToFavorites() {
+		if (!selectedProduct) {
+			showToast('Seleziona prima un prodotto', 'toast-warning');
+			return;
+		}
+		
+		const favorites = store.get('viralloai:favorites', []);
+		if (favorites.includes(selectedProduct.id)) {
+			showToast('Prodotto già nei preferiti', 'toast-warning');
+			return;
+		}
+		
+		favorites.push(selectedProduct.id);
+		store.set('viralloai:favorites', favorites);
+		showToast('Aggiunto ai preferiti', 'toast-success');
+		updateKPIs();
+		
+		// Check predictor threshold for notification
+		const predictorResult = computePredictor(selectedProduct);
+		if (predictorResult.prob >= SETTINGS.predictorThreshold) {
+			showToast(`Il tuo preferito è passato a ${t(`cards.predictor_badge_${predictorResult.advice.toLowerCase()}`)}!`, 'toast-success');
+		}
+	}
+
+	// ===== ENHANCED EXPORT/IMPORT WITH ENCRYPTION =====
+	
+	// Export functions
+	async function exportData(format) {
+		if (format === 'csv') {
+			const rows = [['keyword', 'category', 'region', 'price', 'rating', 'reviews', 'score', 'momentumPct', 'volatility', 'predictor_prob', 'predictor_advice']];
+			PRODUCTS.forEach(p => {
+				const m = computeMetrics(p);
+				const predictorResult = computePredictor(p);
+				rows.push([
+					p.keyword, p.category, p.region, p.price, p.rating, p.reviewsCount, 
+					m.score, m.momentumPct.toFixed(2), m.volatility.toFixed(3),
+					predictorResult.prob, t(`cards.predictor_badge_${predictorResult.advice.toLowerCase()}`)
+				]);
+			});
+			const csv = rows.map(r => r.join(',')).join('\n');
+			downloadFile('viralloai_products.csv', csv, 'text/csv');
+		} else if (format === 'json') {
+			const enrichedProducts = PRODUCTS.map(p => {
+				const m = computeMetrics(p);
+				const predictorResult = computePredictor(p);
+				return {
+					...p,
+					metrics: m,
+					predictor: {
+						prob: predictorResult.prob,
+						advice: predictorResult.advice,
+						advice_translated: t(`cards.predictor_badge_${predictorResult.advice.toLowerCase()}`)
+					}
+				};
+			});
+			downloadFile('viralloai_products.json', JSON.stringify(enrichedProducts, null, 2), 'application/json');
+		} else if (format === 'encrypted') {
+			await exportEncryptedData();
+		}
+	}
+	
+	// Export encrypted backup
+	async function exportEncryptedData() {
+		if (!cryptoManager.isKeyLoaded()) {
+			showToast('Chiave di cifratura non caricata', 'toast-warning');
+			return;
+		}
+		
+		try {
+			// Collect all sensitive data
+			const sensitiveData = {
+				favorites: store.get('viralloai:favorites', []),
+				settings: SETTINGS,
+				affiliateIds: AFF_IDS,
+				userNotes: store.get('viralloai:notes', {}),
+				exportedAt: new Date().toISOString(),
+				version: '1.0'
+			};
+			
+			// Encrypt the data
+			const encrypted = await cryptoManager.encrypt(sensitiveData, cryptoManager.key);
+			
+			// Create backup file
+			const backupData = {
+				encrypted: encrypted,
+				checksum: await generateChecksum(JSON.stringify(sensitiveData)),
+				schema: 'viralloai-backup-v1',
+				exportedAt: sensitiveData.exportedAt
+			};
+			
+			downloadFile('viralloai_backup.virallo.enc', JSON.stringify(backupData, null, 2), 'application/json');
+			showToast('Backup cifrato esportato', 'toast-success');
+			
+		} catch (error) {
+			console.error('Export failed:', error);
+			showToast('Errore nell\'esportazione', 'toast-warning');
+		}
+	}
+	
+	// Import encrypted backup
+	async function importEncryptedData(file) {
+		if (!cryptoManager.isKeyLoaded()) {
+			showToast('Chiave di cifratura non caricata', 'toast-warning');
+			return;
+		}
+		
+		try {
+			const text = await file.text();
+			const backupData = JSON.parse(text);
+			
+			// Validate backup format
+			if (!backupData.encrypted || !backupData.schema || !backupData.checksum) {
+				throw new Error('Formato backup non valido');
+			}
+			
+			if (backupData.schema !== 'viralloai-backup-v1') {
+				throw new Error('Versione backup non supportata');
+			}
+			
+			// Decrypt data
+			const decrypted = await cryptoManager.decrypt(backupData.encrypted, cryptoManager.key);
+			if (!decrypted) {
+				throw new Error('Impossibile decifrare il backup');
+			}
+			
+			// Verify checksum
+			const expectedChecksum = await generateChecksum(JSON.stringify(decrypted));
+			if (backupData.checksum !== expectedChecksum) {
+				throw new Error('Checksum non valido - backup corrotto');
+			}
+			
+			// Import data
+			if (decrypted.favorites) store.set('viralloai:favorites', decrypted.favorites, true);
+			if (decrypted.settings) Object.assign(SETTINGS, decrypted.settings);
+			if (decrypted.affiliateIds) Object.assign(AFF_IDS, decrypted.affiliateIds);
+			if (decrypted.userNotes) store.set('viralloai:notes', decrypted.userNotes, true);
+			
+			// Save settings
+			store.set('viralloai:settings', SETTINGS);
+			store.set('viralloai:aff', AFF_IDS);
+			
+			showToast('Backup importato con successo', 'toast-success');
+			
+			// Refresh UI
+			updateKPIs();
+			loadSettingsUI();
+			
+		} catch (error) {
+			console.error('Import failed:', error);
+			showToast(`Errore nell'importazione: ${error.message}`, 'toast-warning');
+		}
+	}
+	
+	// Generate checksum for data integrity
+	async function generateChecksum(data) {
+		const encoder = new TextEncoder();
+		const dataBuffer = encoder.encode(data);
+		const hashBuffer = await crypto.subtle.digest('SHA-256', dataBuffer);
+		const hashArray = Array.from(new Uint8Array(hashBuffer));
+		return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+	}
+	
+	// Handle file input for import
+	function handleFileImport(event) {
+		const file = event.target.files[0];
+		if (!file) return;
+		const name = file.name.toLowerCase();
+		if (name.endsWith('.virallo.enc')) {
+			importEncryptedData(file);
+		} else if (name.endsWith('.csv')) {
+			// Read CSV and open mapping modal
+			const reader = new FileReader();
+			reader.onload = (e) => {
+				try {
+					const text = e.target.result;
+					const rows = parseCsv(text);
+					if (!rows || rows.length === 0) { showToast('CSV vuoto o non valido', 'toast-warning'); return; }
+					openCsvMappingModal(rows[0], rows.slice(1), file.name);
+				} catch (err) { console.error(err); showToast('Errore nel parsing CSV', 'toast-warning'); }
+			};
+			reader.readAsText(file);
+		} else if (name.endsWith('.json')) {
+			const reader = new FileReader();
+			reader.onload = (e) => {
+				try {
+					const obj = JSON.parse(e.target.result);
+					if (Array.isArray(obj)) {
+						importProductsArray(obj);
+					} else if (obj && obj.products) {
+						importProductsArray(obj.products);
+					} else {
+						showToast('JSON non contiene prodotti', 'toast-warning');
+					}
+				} catch (err) { console.error(err); showToast('JSON invalido', 'toast-warning'); }
+			};
+			reader.readAsText(file);
+		} else {
+			showToast('Formato file non supportato', 'toast-warning');
+		}
+		
+		// Reset input
+		event.target.value = '';
+	}
+
+
+	// Simple RFC4180 CSV parser with delimiter autodetect (returns array of rows where each row is an array of columns)
+	function parseCsv(text, delimiter) {
+		// Autodetect delimiter if not provided: check commas vs semicolons on first non-empty line
+		if (!delimiter) {
+			const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+			if (lines.length > 0) {
+				const first = lines[0];
+				const commas = (first.match(/,/g) || []).length;
+				const semis = (first.match(/;/g) || []).length;
+				delimiter = semis > commas ? ';' : ',';
+			} else {
+				delimiter = ',';
+			}
+		}
+
+		const rows = [];
+		let cur = '';
+		let row = [];
+		let inQuotes = false;
+		for (let i = 0; i < text.length; i++) {
+			const ch = text[i];
+			if (inQuotes) {
+				if (ch === '"') {
+					if (text[i+1] === '"') { cur += '"'; i++; } else { inQuotes = false; }
+				} else { cur += ch; }
+			} else {
+				if (ch === '"') { inQuotes = true; }
+				else if (ch === delimiter) { row.push(cur); cur = ''; }
+				else if (ch === '\r') { continue; }
+				else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+				else { cur += ch; }
+			}
+		}
+		// trailing
+		if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+		return rows;
+	}
+
+
+	// Open CSV mapping modal (headers: array, rows: array of arrays)
+	function openCsvMappingModal(headers, rows, filename) {
+		// Build modal if not exists
+		let modal = document.getElementById('csvMapModal');
+		if (!modal) {
+			modal = document.createElement('div');
+			modal.className = 'modal';
+			modal.id = 'csvMapModal';
+			modal.innerHTML = `
+				<div class="modal-content">
+					<div class="modal-header"><div class="modal-title">Mappa colonne CSV</div><button class="modal-close" onclick="closeModal('csvMapModal')">✕</button></div>
+					<div class="modal-body" id="csvMapBody" style="max-height:60vh;overflow:auto;padding:16px"></div>
+				</div>`;
+			document.body.appendChild(modal);
+		}
+
+		const body = document.getElementById('csvMapBody');
+		body.innerHTML = '';
+
+		const sample = rows.slice(0, 6);
+		// Build mapping UI
+		const mappingFields = ['sku','title','price','currency','rating','reviewsCount','category','description','image','stock'];
+		const description = document.createElement('div'); description.style.marginBottom='12px'; description.innerHTML = `<div style="color:var(--muted)">File: ${filename} • ${rows.length} righe</div>`;
+		body.appendChild(description);
+
+		// Templates select + save
+		const tplRow = document.createElement('div'); tplRow.style.display='flex'; tplRow.style.gap='8px'; tplRow.style.marginBottom='10px';
+		const tplSelect = document.createElement('select'); tplSelect.id='csvMappingTemplateSelect'; tplSelect.className='btn'; tplSelect.style.minWidth='180px';
+		const defaultOpt = document.createElement('option'); defaultOpt.value=''; defaultOpt.textContent='Seleziona template mapping...'; tplSelect.appendChild(defaultOpt);
+		const saved = JSON.parse(localStorage.getItem('viralloai:csvMappingTemplates') || '[]'); saved.forEach(s => { const o = document.createElement('option'); o.value = s.name; o.textContent = s.name; tplSelect.appendChild(o); });
+		tplSelect.onchange = () => {
+			const name = tplSelect.value; if (!name) return;
+			const all = JSON.parse(localStorage.getItem('viralloai:csvMappingTemplates') || '[]'); const found = all.find(x=>x.name===name); if (!found) return;
+			// apply mapping to selects after they are created
+			setTimeout(()=>{ modal.querySelectorAll('select[data-col-index]').forEach(s => { const idx = Number(s.dataset.colIndex); const mapped = Object.keys(found.mapping).find(k => found.mapping[k]===idx); s.value = mapped || ''; }); }, 50);
+		};
+		const saveNameInput = document.createElement('input'); saveNameInput.placeholder='Nome template (es. Amazon import)'; saveNameInput.className='btn'; saveNameInput.style.flex='1';
+		const saveTplBtn = document.createElement('button'); saveTplBtn.className='btn'; saveTplBtn.textContent='Salva template';
+		saveTplBtn.onclick = () => {
+			const name = saveNameInput.value && saveNameInput.value.trim(); if (!name) { showToast('Inserisci un nome template', 'toast-warning'); return; }
+			const selectsNow = modal.querySelectorAll('select[data-col-index]'); const mappingNow = {};
+			selectsNow.forEach(s => { if (s.value) mappingNow[s.value] = Number(s.dataset.colIndex); });
+			const all = JSON.parse(localStorage.getItem('viralloai:csvMappingTemplates') || '[]'); all.push({ name, mapping: mappingNow }); localStorage.setItem('viralloai:csvMappingTemplates', JSON.stringify(all)); showToast('Template salvato', 'toast-success');
+			// add to select
+			const o = document.createElement('option'); o.value = name; o.textContent = name; tplSelect.appendChild(o);
+		};
+		tplRow.appendChild(tplSelect); tplRow.appendChild(saveNameInput); tplRow.appendChild(saveTplBtn);
+		body.appendChild(tplRow);
+
+		const table = document.createElement('table'); table.style.width='100%'; table.style.borderCollapse='collapse';
+		const headerRow = document.createElement('tr'); headers.forEach((h, idx) => { const th = document.createElement('th'); th.textContent = h; th.style.textAlign='left'; th.style.padding='6px'; headerRow.appendChild(th); });
+		const fieldRow = document.createElement('tr'); headers.forEach((h, idx) => {
+			const td = document.createElement('td'); td.style.padding='6px';
+			const sel = document.createElement('select'); sel.dataset.colIndex = idx; sel.setAttribute('data-col-index', idx); sel.style.width='100%';
+			const emptyOpt = document.createElement('option'); emptyOpt.value=''; emptyOpt.textContent='(Ignore)'; sel.appendChild(emptyOpt);
+			mappingFields.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; sel.appendChild(o); });
+			td.appendChild(sel); fieldRow.appendChild(td);
+		});
+		table.appendChild(headerRow); table.appendChild(fieldRow);
+
+		// Sample rows
+		sample.forEach(r => { const tr = document.createElement('tr'); r.forEach(cell => { const td = document.createElement('td'); td.style.padding='6px'; td.textContent = cell; tr.appendChild(td); }); table.appendChild(tr); });
+		body.appendChild(table);
+
+		const actions = document.createElement('div'); actions.style.marginTop='12px'; actions.style.display='flex'; actions.style.gap='8px';
+		const btnImport = document.createElement('button'); btnImport.className='btn btn-primary'; btnImport.textContent='Importa come prodotti'; btnImport.onclick = () => confirmCsvMapping(headers, rows);
+		const btnCancel = document.createElement('button'); btnCancel.className='btn'; btnCancel.textContent='Annulla'; btnCancel.onclick = () => closeModal('csvMapModal');
+		actions.appendChild(btnCancel); actions.appendChild(btnImport); body.appendChild(actions);
+
+		showModal('csvMapModal');
+	}
+
+	// Confirm mapping: read selects and create product objects
+	function confirmCsvMapping(headers, rows) {
+		const modal = document.getElementById('csvMapModal');
+		if (!modal) return;
+		const selects = modal.querySelectorAll('select[data-col-index]');
+		const mapping = {};
+		selects.forEach(s => { const idx = Number(s.dataset.colIndex); if (s.value) mapping[s.value] = idx; });
+
+		const products = rows.map(r => {
+			const p = {};
+			if (mapping.sku !== undefined) p.sku = (r[mapping.sku] || '').toString().trim();
+			if (mapping.title !== undefined) p.keyword = r[mapping.title] || r[mapping.title] || '';
+			if (mapping.price !== undefined) p.price = parseFloat((r[mapping.price] || '').toString().replace(/[^0-9.,-]/g, '').replace(',', '.')) || 0;
+			if (mapping.currency !== undefined) p.currency = r[mapping.currency] || 'EUR';
+			if (mapping.rating !== undefined) p.rating = parseFloat(r[mapping.rating]) || 0;
+			if (mapping.reviewsCount !== undefined) p.reviewsCount = parseInt(r[mapping.reviewsCount]) || 0;
+			if (mapping.category !== undefined) p.category = r[mapping.category] || '';
+			if (mapping.description !== undefined) p.description = r[mapping.description] || '';
+			if (mapping.image !== undefined) p.image = r[mapping.image] || '';
+			if (mapping.stock !== undefined) p.stock = parseInt(r[mapping.stock]) || 0;
+			// Fallback fields
+			p.id = 'imp_' + Math.random().toString(36).slice(2,9);
+			p.history = Array(12).fill(Math.round(p.price || 10));
+			p.microHistory = Array(14).fill(Math.round((p.price || 10) * 0.9));
+			return p;
+		});
+
+		// Advanced validations: SKU required, SKU format, price > 0
+		// Build SKU pattern from SETTINGS if available
+		let skuPattern;
+		try {
+			const rules = SETTINGS.skuRules || { pattern: '^[A-Z0-9-_]{3,64}$', min: 3, max: 64 };
+			skuPattern = new RegExp(rules.pattern, 'i');
+		} catch (e) {
+			skuPattern = /^[A-Z0-9-_]{3,64}$/i;
+		}
+		const issues = products.map((p, idx) => ({ idx, row: rows[idx], product: p, errors: [] }));
+		issues.forEach(i => {
+			if (!i.product.sku || i.product.sku.trim() === '') i.errors.push('Manca SKU');
+			else if (!skuPattern.test(i.product.sku)) i.errors.push('Formato SKU non valido');
+			if (i.product.price !== undefined && !(Number(i.product.price) > 0)) i.errors.push('Prezzo non valido (deve essere > 0)');
+		});
+		const missingSku = issues.filter(x => x.errors.includes('Manca SKU'));
+		const invalidRows = issues.filter(x => x.errors.length > 0 && !x.errors.includes('Manca SKU'));
+		if (missingSku.length > 0) {
+			// show modal listing missing SKU rows and let user choose to continue skipping or cancel to remap
+			const mmId = 'csvMissingSkuModal';
+			let mm = document.getElementById(mmId);
+			if (!mm) {
+				mm = document.createElement('div'); mm.id = mmId; mm.className = 'modal';
+				mm.innerHTML = `<div class="modal-content"><div class="modal-header"><div class="modal-title">Righe senza SKU</div><button class="modal-close" onclick="closeModal('${mmId}')">✕</button></div><div class="modal-body" id="${mmId}Body" style="max-height:50vh;overflow:auto;padding:12px"></div></div>`;
+				document.body.appendChild(mm);
+			}
+			const body = document.getElementById(mmId + 'Body'); body.innerHTML = `<div style="color:var(--muted)">Trovate ${missingSku.length} righe senza SKU. L'import richiede SKU per mappare in modo sicuro. Puoi annullare e rimappare le colonne o continuare saltando queste righe.</div>`;
+			const list = document.createElement('ul'); list.style.marginTop='8px'; missingSku.slice(0,20).forEach(m => { const li = document.createElement('li'); li.textContent = 'Riga ' + (m.idx + 2) + ': ' + (m.row.join(', ')); list.appendChild(li); }); body.appendChild(list);
+			const actions = document.createElement('div'); actions.style.marginTop='12px'; actions.style.display='flex'; actions.style.gap='8px';
+			const btnCancel = document.createElement('button'); btnCancel.className='btn'; btnCancel.textContent='Annulla e rimappa'; btnCancel.onclick = () => { closeModal(mmId); };
+			const btnContinue = document.createElement('button'); btnContinue.className='btn btn-primary'; btnContinue.textContent='Continua saltando righe senza SKU'; btnContinue.onclick = () => {
+				closeModal(mmId);
+				// filter out missing sku
+				const filtered = products.filter(p => p.sku && p.sku.trim() !== '');
+				// continue to validate other rules
+				const filteredIssues = filtered.map((p, idx) => ({ idx, product: p }));
+				proceedCsvConflictCheck(filtered);
+			};
+			actions.appendChild(btnCancel); actions.appendChild(btnContinue); body.appendChild(actions);
+			showModal(mmId);
+			return; // wait for user action
+		}
+
+		// If some rows have other validation errors (SKU format or price), show them and allow skipping or cancel
+		if (invalidRows.length > 0) {
+			const vmId = 'csvValidationModal';
+			let vm = document.getElementById(vmId);
+			if (!vm) {
+				vm = document.createElement('div'); vm.id = vmId; vm.className = 'modal';
+				vm.innerHTML = `<div class="modal-content"><div class="modal-header"><div class="modal-title">Errori di validazione</div><button class="modal-close" onclick="closeModal('${vmId}')">✕</button></div><div class="modal-body" id="${vmId}Body" style="max-height:50vh;overflow:auto;padding:12px"></div></div>`;
+				document.body.appendChild(vm);
+			}
+			const bodyV = document.getElementById(vmId + 'Body'); bodyV.innerHTML = `<div style="color:var(--muted)">Trovati ${invalidRows.length} righe con errori (formato SKU o prezzo). Puoi annullare e correggere il mapping o continuare saltando queste righe.</div>`;
+			const listV = document.createElement('ul'); listV.style.marginTop='8px'; invalidRows.slice(0,50).forEach(m => { const li = document.createElement('li'); li.textContent = 'Riga ' + (m.idx + 2) + ': ' + m.errors.join('; ') + ' • ' + (m.row.join(', ')); listV.appendChild(li); }); bodyV.appendChild(listV);
+			const actionsV = document.createElement('div'); actionsV.style.marginTop='12px'; actionsV.style.display='flex'; actionsV.style.gap='8px';
+			const btnCancelV = document.createElement('button'); btnCancelV.className='btn'; btnCancelV.textContent='Annulla e rimappa'; btnCancelV.onclick = () => { closeModal(vmId); };
+			const btnContinueV = document.createElement('button'); btnContinueV.className='btn btn-primary'; btnContinueV.textContent='Continua saltando righe invalide'; btnContinueV.onclick = () => {
+				closeModal(vmId);
+				const filtered = products.filter(p => { const key = (p.sku||'').toString().trim(); if (!key) return false; if (!skuPattern.test(key)) return false; if (p.price !== undefined && !(Number(p.price) > 0)) return false; return true; });
+				proceedCsvConflictCheck(filtered);
+			};
+			actionsV.appendChild(btnCancelV); actionsV.appendChild(btnContinueV); bodyV.appendChild(actionsV);
+			showModal(vmId);
+			return;
+		}
+
+		// If all validations passed, proceed to conflict check
+		proceedCsvConflictCheck(products);
+	}
+
+	// Conflict check and confirmation flow
+	function proceedCsvConflictCheck(products) {
+		const existing = typeof getProducts === 'function' ? getProducts() : (window.APP && window.APP.state && window.APP.state.products) || PRODUCTS;
+		const bySku = new Map(existing.map(p => [ (p.sku||p.id||p.keyword||'').toString().toUpperCase(), p ]));
+		const conflicts = products.filter(p => p.sku && bySku.has(p.sku.toString().toUpperCase()));
+		if (conflicts.length === 0) {
+			// no conflicts, import all
+			importProductsArray(products, { merge: true });
+			closeModal('csvMapModal');
+			return;
+		}
+
+		// Show conflicts modal
+		const cmId = 'csvConflictModal';
+		let cm = document.getElementById(cmId);
+		if (!cm) {
+			cm = document.createElement('div'); cm.id = cmId; cm.className = 'modal';
+			cm.innerHTML = `<div class="modal-content"><div class="modal-header"><div class="modal-title">Conflitti SKU</div><button class="modal-close" onclick="closeModal('${cmId}')">✕</button></div><div class="modal-body" id="${cmId}Body" style="max-height:50vh;overflow:auto;padding:12px"></div></div>`;
+			document.body.appendChild(cm);
+		}
+		const body = document.getElementById(cmId + 'Body'); body.innerHTML = `<div style="color:var(--muted)">Trovati ${conflicts.length} prodotti che corrispondono a SKU già esistenti. Vuoi aggiornare gli esistenti (merge) o annullare?</div>`;
+		const table = document.createElement('table'); table.style.width='100%'; table.style.borderCollapse='collapse'; table.style.marginTop='8px';
+		const hdr = document.createElement('tr'); hdr.innerHTML = '<th style="padding:6px;text-align:left">SKU</th><th style="padding:6px;text-align:left">Esistente</th><th style="padding:6px;text-align:left">Import</th>';
+		table.appendChild(hdr);
+		conflicts.slice(0,50).forEach(p => {
+			const existingP = bySku.get(p.sku.toString().toUpperCase());
+			const tr = document.createElement('tr');
+			tr.innerHTML = `<td style="padding:6px;">${p.sku}</td><td style="padding:6px; font-weight:600">${existingP.keyword||existingP.title||existingP.name||''}</td><td style="padding:6px">${p.keyword||p.title||p.name||''}</td>`;
+			table.appendChild(tr);
+		});
+		body.appendChild(table);
+		const actions = document.createElement('div'); actions.style.marginTop='12px'; actions.style.display='flex'; actions.style.gap='8px';
+		const btnCancel = document.createElement('button'); btnCancel.className='btn'; btnCancel.textContent='Annulla'; btnCancel.onclick = () => { closeModal(cmId); };
+		const btnMerge = document.createElement('button'); btnMerge.className='btn btn-primary'; btnMerge.textContent='Aggiorna esistenti e aggiungi nuovi'; btnMerge.onclick = () => {
+			importProductsArray(products, { merge: true });
+			closeModal(cmId);
+			closeModal('csvMapModal');
+		};
+		const btnAddOnly = document.createElement('button'); btnAddOnly.className='btn'; btnAddOnly.textContent='Aggiungi solo nuovi (no update)'; btnAddOnly.onclick = () => {
+			importProductsArray(products, { merge: false });
+			closeModal(cmId);
+			closeModal('csvMapModal');
+		};
+		actions.appendChild(btnCancel); actions.appendChild(btnAddOnly); actions.appendChild(btnMerge); body.appendChild(actions);
+		showModal(cmId);
+	}
+
+	// Import array of product-like objects (basic mapping/dedupe by sku)
+	function importProductsArray(arr, options = { merge: true }) {
+		if (!Array.isArray(arr) || arr.length === 0) { showToast('Nessun prodotto da importare', 'toast-warning'); return; }
+		const existing = typeof getProducts === 'function' ? getProducts() : (window.APP && window.APP.state && window.APP.state.products) || PRODUCTS;
+		const bySku = new Map(existing.map(p => [ (p.sku||p.id||p.keyword||p.title||p.name||'').toString().toUpperCase(), p ]));
+		let added = 0, updated = 0;
+		arr.forEach(item => {
+			const key = (item.sku || item.id || item.keyword || '').toString().toUpperCase();
+			if (!key) return; // skip items without sku just in case
+			if (bySku.has(key)) {
+				if (options.merge) {
+					const e = bySku.get(key);
+					Object.assign(e, item);
+					updated++;
+				}
+			} else {
+				existing.push(item);
+				added++;
+			}
+		});
+
+		// Save into store if setProducts exists
+		if (typeof setProducts === 'function') setProducts(existing); else if (window.APP && window.APP.state) window.APP.state.products = existing;
+		showToast(`Import completato: ${added} nuovi, ${updated} aggiornati`, 'toast-success');
+		updateKPIs();
+	}
+
+	// Favorites modal with drag/drop reordering
+	function viewFavorites() {
+		const favorites = store.get('viralloai:favorites', []);
+		const products = typeof getProducts === 'function' ? getProducts() : (window.APP && window.APP.state && window.APP.state.products) || PRODUCTS;
+		const favProducts = favorites.map(id => products.find(p => p.id == id || p.sku == id)).filter(Boolean);
+		// Build modal
+		let modal = document.getElementById('favoritesModal');
+		if (!modal) {
+			modal = document.createElement('div'); modal.className='modal'; modal.id='favoritesModal';
+			modal.innerHTML = `<div class="modal-content"><div class="modal-header"><div class="modal-title">Preferiti</div><button class="modal-close" onclick="closeModal('favoritesModal')">✕</button></div><div class="modal-body" id="favoritesBody" style="max-height:60vh;overflow:auto;padding:12px"></div></div>`;
+			document.body.appendChild(modal);
+		}
+
+		const body = document.getElementById('favoritesBody'); body.innerHTML = '';
+		if (favProducts.length === 0) { body.innerHTML = '<div style="color:var(--muted)">Nessun preferito salvato</div>'; showModal('favoritesModal'); return; }
+
+		const list = document.createElement('div'); list.id='favoritesList'; list.style.display='flex'; list.style.flexDirection='column'; list.style.gap='8px';
+		favProducts.forEach(p => {
+			const item = document.createElement('div'); item.className='virtual-item'; item.draggable=true; item.dataset.id = p.id || p.sku;
+			item.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><div style="font-size:20px">${p.image||'📦'}</div><div><div class="product-name">${p.keyword||p.title||p.name}</div><div class="product-price">${p.price?fmt.format(p.price):''}</div></div></div><div><button class="btn" onclick="removeFavorite('${p.id||p.sku}')">Rimuovi</button></div>`;
+			// attach drag handlers
+			item.addEventListener('dragstart', onDragStartList);
+			item.addEventListener('dragend', onDragEndList);
+			list.appendChild(item);
+		});
+		body.appendChild(list);
+		const saveBtn = document.createElement('div'); saveBtn.style.marginTop='12px'; saveBtn.innerHTML = `<button class="btn btn-primary" onclick="saveFavoritesOrder()">Salva Ordine</button>`;
+		body.appendChild(saveBtn);
+		showModal('favoritesModal');
+	}
+
+	let dragSrcEl = null;
+	function onDragStartList(e) { dragSrcEl = e.currentTarget; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', e.currentTarget.dataset.id); e.currentTarget.classList.add('dragging'); }
+	function onDragEndList(e) { e.currentTarget.classList.remove('dragging'); }
+	function onDragOverList(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+	function onDropList(e) {
+		e.preventDefault();
+		const id = e.dataTransfer.getData('text/plain');
+		const target = e.currentTarget.closest('.virtual-item');
+		if (!target || !id) return;
+		const list = document.getElementById('favoritesList');
+		const dragged = list.querySelector(`[data-id="${id}"]`);
+		if (dragged && target !== dragged) {
+			list.insertBefore(dragged, target.nextSibling);
+		}
+	}
+
+	// Save the current ordering of favorites back to store
+	function saveFavoritesOrder() {
+		const list = document.getElementById('favoritesList');
+		if (!list) return;
+		const ids = Array.from(list.children).map(ch => ch.dataset.id);
+		store.set('viralloai:favorites', ids);
+		showToast('Ordine preferiti salvato', 'toast-success');
+		closeModal('favoritesModal');
+		updateKPIs();
+	}
+
+	function removeFavorite(id) {
+		const fav = store.get('viralloai:favorites', []);
+		const next = fav.filter(x => x != id);
+		store.set('viralloai:favorites', next);
+		showToast('Preferito rimosso', 'toast-success');
+		// Refresh modal if open
+		const modal = document.getElementById('favoritesModal'); if (modal && modal.classList.contains('show')) viewFavorites();
+		updateKPIs();
+	}
+
+
+	function downloadFile(name, text, type = 'text/plain') {
+		const blob = new Blob([text], { type });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = name;
+		a.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
+	function printReport() {
+		window.print();
+	}
+
+	function viewFavorites() {
+		const favorites = store.get('viralloai:favorites', []);
+		if (favorites.length === 0) {
+			showToast('Nessun preferito salvato', 'toast-warning');
+			return;
+		}
+		
+		const favoriteProducts = PRODUCTS.filter(p => favorites.includes(p.id));
+		showToast(`${favoriteProducts.length} preferiti visualizzati`, 'toast-success');
+	}
+
+	function clearFavorites() {
+		store.set('viralloai:favorites', []);
+		showToast('Preferiti svuotati', 'toast-success');
+		updateKPIs();
+	}
+
+	function copyToClipboard(text) {
+		navigator.clipboard.writeText(text).then(() => {
+			showToast('Copiato negli appunti', 'toast-success');
+		}).catch(() => {
+			showToast('Errore nella copia', 'toast-warning');
+		});
+	}
+
+	function exportCopy(type, content) {
+		const filename = `copy_${Date.now()}.${type}`;
+		downloadFile(filename, content, type === 'txt' ? 'text/plain' : 'text/html');
+	}
+
+	// Modal functions
+	function showModal(id) {
+		document.getElementById(id).classList.add('show');
+	}
+
+	function closeModal(id) {
+		document.getElementById(id).classList.remove('show');
+	}
+
+	// Refresh functions
+	function refreshAnalytics() {
+		renderAnalytics();
+		showToast('Analitiche aggiornate', 'toast-success');
+	}
+
+	function refreshTrends() {
+		if (SETTINGS.mode === 'online' && SETTINGS.apiKeys.googleTrends) {
+			showToast('Aggiornamento trend live...', 'toast-success');
+		} else {
+			showToast('Live non disponibile, uso demo', 'toast-warning');
+		}
+		renderTrends();
+	}
+
+	// Upgrade & Plan Management
+	const currentPlan = store.get('viralloai:plan', 'free');
+	
+	function renderUpgrade() {
+		// Highlight current plan
+		document.querySelectorAll('.pricing-card').forEach(card => {
+			card.classList.remove('current');
+		});
+		const currentCard = document.querySelector(`[onclick*="${currentPlan}"]`).closest('.pricing-card');
+		if (currentCard) {
+			currentCard.classList.add('current');
+			currentCard.style.borderColor = 'var(--good)';
+		}
+	}
+
+	function showUpgradeModal(plan) {
+		if (plan === currentPlan) {
+			showToast('Sei già su questo piano', 'toast-warning');
+			return;
+		}
+
+		const planNames = { free: 'Free', pro: 'Pro', enterprise: 'Aziendale' };
+		const planPrices = { free: '€0', pro: '€9', enterprise: '€29' };
+		const planFeatures = {
+			free: ['Dashboard base', 'Trend Radar base', '3 valutazioni/giorno', 'Export CSV'],
+			pro: ['Tutte le funzioni Free', 'Confronto prodotti', 'Copy/Ads Studio', 'Profit Simulator Pro', 'Bandit Tester'],
+			enterprise: ['Tutto del Pro', 'Live Data API', 'Sourcing avanzato', '100 valutazioni/giorno', 'Supporto prioritario']
+		};
+
+		document.getElementById('upgradeModalBody').innerHTML = `
+			<div style="text-align: center; margin-bottom: 24px;">
+				<h3 style="margin-bottom: 8px;">Upgrade a ${planNames[plan]}</h3>
+				<div style="font-size: 24px; font-weight: 700; color: var(--primary); margin-bottom: 16px;">
+					${planPrices[plan]}/mese
+				</div>
+			</div>
+			
+			<div style="background: var(--panel); padding: 20px; border-radius: 12px; margin-bottom: 24px;">
+				<h4 style="margin-bottom: 16px;">Funzionalità incluse:</h4>
+				<ul style="list-style: none; padding: 0;">
+					${planFeatures[plan].map(f => `<li style="padding: 6px 0; display: flex; align-items: center; gap: 8px;">
+						<span style="color: var(--good);">✓</span> ${f}
+					</li>`).join('')}
+				</ul>
+			</div>
+
+			<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+				<button class="btn" onclick="closeModal('upgradeModal')">Annulla</button>
+				<button class="btn btn-primary" onclick="confirmUpgrade('${plan}')">Conferma Upgrade</button>
+			</div>
+		`;
+
+		showModal('upgradeModal');
+	}
+
+	function confirmUpgrade(plan) {
+		store.set('viralloai:plan', plan);
+		closeModal('upgradeModal');
+		showToast(`Upgrade a ${plan} completato!`, 'toast-success');
+		renderUpgrade();
+		
+		// Update UI based on new plan
+		updatePlanGating();
+	}
+
+	function updatePlanGating() {
+		const plan = store.get('viralloai:plan', 'free');
+		
+		// Example: Gate certain features based on plan
+		if (plan === 'free') {
+			// Show upgrade prompts for premium features
+			document.querySelectorAll('[data-requires="pro"]').forEach(el => {
+				el.style.opacity = '0.5';
+				el.onclick = () => showUpgradeModal('pro');
+			});
+		}
+	}
+
+	function checkPlanAccess(requiredPlan) {
+		const current = store.get('viralloai:plan', 'free');
+		const planLevels = { free: 0, pro: 1, enterprise: 2 };
+		return planLevels[current] >= planLevels[requiredPlan];
+	}
+
+	// ===== ENCRYPTION MANAGEMENT FUNCTIONS =====
+	
+	// Initialize encryption
+	async function initializeEncryption() {
+		const passphrase = prompt('Inserisci una passphrase sicura (min 12 caratteri con maiuscole, minuscole, numeri e simboli):');
+		if (!passphrase) return;
+		
+		try {
+			if (window.enhancedCryptoManager) {
+				await window.enhancedCryptoManager.initialize(passphrase);
+				showToast('Cifratura inizializzata con successo', 'toast-success');
+			} else {
+				await cryptoManager.initialize(passphrase);
+				showToast('Cifratura inizializzata con successo', 'toast-success');
+			}
+		} catch (error) {
+			showToast(`Errore: ${error.message}`, 'toast-warning');
+		}
+	}
+	
+	// Load encryption key
+	async function loadEncryptionKey() {
+		const passphrase = prompt('Inserisci la tua passphrase:');
+		if (!passphrase) return;
+		
+		try {
+			if (window.enhancedCryptoManager) {
+				await window.enhancedCryptoManager.loadKey(passphrase);
+				showToast('Chiave caricata con successo', 'toast-success');
+			} else {
+				await cryptoManager.loadKey(passphrase);
+				showToast('Chiave caricata con successo', 'toast-success');
+			}
+		} catch (error) {
+			showToast(`Errore: ${error.message}`, 'toast-warning');
+		}
+	}
+	
+	// Wipe all data
+	async function wipeAllData() {
+		const confirm = prompt('Sei sicuro? Inserisci "WIPE" per confermare:');
+		if (confirm !== 'WIPE') return;
+		
+		try {
+			if (window.enhancedCryptoManager) {
+				await window.enhancedCryptoManager.wipeAllData();
+			} else {
+				// Fallback to basic wipe
+				const keys = Object.keys(localStorage);
+				keys.forEach(key => {
+					if (key.startsWith('viralloai:')) {
+						localStorage.removeItem(key);
+					}
+				});
+			}
+			showToast('Tutti i dati sono stati eliminati', 'toast-success');
+			location.reload();
+		} catch (error) {
+			showToast(`Errore: ${error.message}`, 'toast-warning');
+		}
+	}
+	
+	// Rotate encryption key
+	async function rotateEncryptionKey() {
+		const oldPassphrase = prompt('Inserisci la passphrase attuale:');
+		if (!oldPassphrase) return;
+		
+		const newPassphrase = prompt('Inserisci la nuova passphrase sicura:');
+		if (!newPassphrase) return;
+		
+		try {
+			if (window.enhancedCryptoManager) {
+				await window.enhancedCryptoManager.rotateKey(oldPassphrase, newPassphrase);
+				showToast('Chiave ruotata con successo', 'toast-success');
+			} else {
+				showToast('Rotazione chiave non supportata in modalità base', 'toast-warning');
+			}
+		} catch (error) {
+			showToast(`Errore: ${error.message}`, 'toast-warning');
+		}
+	}
+	
+	// ===== ANALYTICS FUNCTIONS =====
+	function populateInsights() {
+		const insightsList = document.getElementById('insightsList');
+		if (!insightsList) return;
+		
+		const insights = getAnalyticsInsights();
+		if (!insights || insights.length === 0) {
+			insightsList.innerHTML = '<div style="color: var(--muted); text-align: center; padding: 20px;">Nessun insight disponibile</div>';
+			return;
+		}
+		
+		insightsList.innerHTML = insights.map(insight => `
+			<div class="insight-item ${insight.type}">
+				<div class="insight-title">${insight.title}</div>
+				<div class="insight-description">${insight.description}</div>
+			</div>
+		`).join('');
+	}
+	
+	function populatePredictions() {
+		const predictionsList = document.getElementById('predictionsList');
+		if (!predictionsList) return;
+		
+		const predictions = window.advancedAnalytics ? window.advancedAnalytics.getPredictions() : [];
+		if (!predictions || predictions.length === 0) {
+			predictionsList.innerHTML = '<div style="color: var(--muted); text-align: center; padding: 20px;">Nessuna predizione disponibile</div>';
+			return;
+		}
+		
+		predictionsList.innerHTML = predictions.map(prediction => `
+			<div class="prediction-item ${prediction.type}">
+				<div class="prediction-title">${prediction.title}</div>
+				<div class="prediction-description">${prediction.description}</div>
+				<div class="prediction-confidence">Confidenza: ${prediction.confidence.toFixed(1)}%</div>
+			</div>
+		`).join('');
+	}
+	
+	// Enhanced refreshAnalytics function
+	function refreshAnalytics() {
+		if (window.advancedAnalytics) {
+			window.advancedAnalytics.refresh();
+			populateInsights();
+			populatePredictions();
+			showToast('Analytics aggiornate', 'toast-success');
+		} else {
+			showToast('Analytics non disponibili', 'toast-error');
+		}
+	}
+
+	// Live Data stubs
+	async function fetchLiveProducts(q) {
+		if (!checkPlanAccess('enterprise')) {
+			showToast('Live Data richiede piano Aziendale', 'toast-warning');
+			return [];
+		}
+		if (!(SETTINGS.apiKeys.amazon || SETTINGS.apiKeys.aliexpress || SETTINGS.apiKeys.ebay)) {
+			showToast('Live non disponibile, uso demo', 'toast-warning');
+			return [];
+		}
+		return [];
+	}
+
+	async function fetchTrends(q) {
+		if (!checkPlanAccess('enterprise')) {
+			showToast('Live Data richiede piano Aziendale', 'toast-warning');
+			return null;
+		}
+		if (!SETTINGS.apiKeys.googleTrends) {
+			showToast('Live non disponibile, uso demo', 'toast-warning');
+			return null;
+		}
+		return null;
+	}
+	
+	// ===== INITIALIZATION =====
+	// Initialize advanced analytics after DOM is loaded
+	document.addEventListener('DOMContentLoaded', () => {
+		// Initialize analytics after a short delay to ensure all modules are loaded
+		setTimeout(() => {
+			if (window.advancedAnalytics) {
+				populateInsights();
+				populatePredictions();
+			}
+		}, 1000);
+	});
+	</script>
+
+	<div class="toast" id="toast"></div>
+	
+	<!-- CHANGELOG -->
+	<!--
+	ViralloAI Enterprise v1.1.0 - CHANGELOG
+	
+	[i18n] Supporto multilingua completo (🇮🇹/🇬🇧/🇪🇸) con switch persistente e traduzioni complete
+	[security] Cifratura client-side AES-GCM 256-bit + PBKDF2 (250k iterazioni), CSP restrittiva, sanitizzazione input, rate limiting
+	[predictor] Trend Predictor con algoritmo predittivo, % probabilità, micro-grafici, badge BUY/HOLD/AVOID
+	[pwa] Progressive Web App installabile, offline-first, Service Worker, push notifications, file handlers
+	[export] Export/import cifrati (.virallo.enc), CSV/JSON con dati predictor, checksum SHA-256
+	[enterprise] Hardening OWASP, anti-tampering, validazione parametri, audit trail
+	[ui] Mantenuto stile originale, aggiunte funzionalità senza stravolgere UX
+	[performance] Lazy loading, IntersectionObserver, requestIdleCallback per ottimizzazioni
+	[accessibility] A11y compliance, aria-labels, focus management, screen reader support
+	[testing] Suite di test completa per cifratura, multilingua, predictor, PWA, export/import, performance e sicurezza
+	[performance] Ottimizzazioni avanzate con IntersectionObserver, debouncing, throttling, virtual scrolling, memory optimization
+	[analytics] Dashboard analytics avanzata con 6 grafici interattivi, insights automatici, predizioni AI, filtri temporali
+	[monitoring] Monitoraggio performance in tempo reale, metriche di rendering, utilizzo memoria, richieste di rete
+	[optimization] Cache intelligente, preload risorse critiche, cleanup automatico dati obsoleti, garbage collection
+	-->
+</body>
+</html>
